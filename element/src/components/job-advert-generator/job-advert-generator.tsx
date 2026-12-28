@@ -1,4 +1,4 @@
-import { Component, Event, EventEmitter, Prop, State, h } from '@stencil/core';
+import { Component, Event, EventEmitter, Host, Prop, State, h } from '@stencil/core';
 import { ADVERT_ENDPOINT } from '../../advert/advert-endpoint';
 import { sanitiseAdvertHtml } from '../../advert/advert-html';
 import { readAdvertInfo } from '../../advert/advert-info';
@@ -10,6 +10,10 @@ import { visitorIdFrom } from '../../advert/visitor-id';
 /**
  * A button that writes a job advert from whatever the host page knows about the job, shows
  * it in a popup as it is written, and hands it back as HTML when the user presses Insert.
+ *
+ * @slot trigger - The page's own button or link, used in place of the built-in button. While
+ * there is nothing to write from, the element has the class `job-advert-generator--disabled`
+ * for the page to style it by, and clicks are ignored.
  */
 @Component({
   tag: 'job-advert-generator',
@@ -41,6 +45,8 @@ export class JobAdvertGenerator {
    * @returns void
    */
   private openAndWrite(): void {
+    if (!this.canWrite()) return;
+
     this.dialog?.showModal();
     void this.startWriting();
   }
@@ -125,20 +131,32 @@ export class JobAdvertGenerator {
     return '';
   }
 
+  /**
+   * @description Says whether there is job information and somewhere to send it.
+   * @returns True when the advert can be written.
+   */
+  private canWrite(): boolean {
+    return readAdvertInfo(this.info).ok && Boolean(this.endpoint || ADVERT_ENDPOINT);
+  }
+
   render() {
-    const canWrite = readAdvertInfo(this.info).ok && Boolean(this.endpoint || ADVERT_ENDPOINT);
+    const canWrite = this.canWrite();
 
     return (
+      <Host class={{ 'job-advert-generator--disabled': !canWrite }}>
       <div class="generator">
-        <button
-          type="button"
-          class="generator__button generator__button--primary"
-          data-testid="job-advert-generator-open-button"
-          disabled={!canWrite}
-          onClick={() => this.openAndWrite()}
-        >
-          {ADVERT_TEXT.open}
-        </button>
+        <span class="generator__trigger" onClick={() => this.openAndWrite()}>
+          <slot name="trigger">
+            <button
+              type="button"
+              class="generator__button generator__button--primary"
+              data-testid="job-advert-generator-open-button"
+              disabled={!canWrite}
+            >
+              {ADVERT_TEXT.open}
+            </button>
+          </slot>
+        </span>
 
         <dialog
           class="generator__dialog"
@@ -197,6 +215,7 @@ export class JobAdvertGenerator {
           </div>
         </dialog>
       </div>
+      </Host>
     );
   }
 }

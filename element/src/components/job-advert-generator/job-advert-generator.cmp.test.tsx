@@ -57,6 +57,43 @@ describe('job-advert-generator', () => {
     expect(generator.dialog().open).toBe(false);
   });
 
+  it('opens from the page\'s own button when one is given in the trigger slot', async () => {
+    const reply = openReply();
+    const fetchMock = stubFetch(() => reply.response);
+    const page = await render(
+      <job-advert-generator endpoint={ENDPOINT} info={INFO as never}>
+        <a slot="trigger" href="javascript:void(0);" data-testid="own-trigger-link">
+          Write it for me
+        </a>
+      </job-advert-generator>,
+    );
+
+    page.root.querySelector<HTMLElement>('[data-testid="own-trigger-link"]')!.click();
+    await page.waitForChanges();
+
+    expect(page.root.shadowRoot!.querySelector('dialog')!.open).toBe(true);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(page.root.classList.contains('job-advert-generator--disabled')).toBe(false);
+  });
+
+  it('ignores the page\'s own button and marks itself disabled without job information', async () => {
+    const fetchMock = stubFetch(() => new Response(''));
+    const page = await render(
+      <job-advert-generator endpoint={ENDPOINT} info={'' as never}>
+        <a slot="trigger" href="javascript:void(0);" data-testid="own-trigger-link">
+          Write it for me
+        </a>
+      </job-advert-generator>,
+    );
+
+    page.root.querySelector<HTMLElement>('[data-testid="own-trigger-link"]')!.click();
+    await page.waitForChanges();
+
+    expect(page.root.shadowRoot!.querySelector('dialog')!.open).toBe(false);
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(page.root.classList.contains('job-advert-generator--disabled')).toBe(true);
+  });
+
   it('opens the popup and starts writing when the button is clicked', async () => {
     const reply = openReply();
     const fetchMock = stubFetch(() => reply.response);

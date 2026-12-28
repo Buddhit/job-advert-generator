@@ -25,6 +25,13 @@ it in a popup as it is written, and hands it back as HTML when the user presses 
 | `advertInserted` | Fired when the user presses Insert. `detail.html` is the advert, safe to put in a page. | `CustomEvent<{ html: string; }>` |
 
 
+## Slots
+
+| Slot        | Description                                                                                                                                                                                                                |
+| ----------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `"trigger"` | The page's own button or link, used in place of the built-in button. While there is nothing to write from, the element has the class `job-advert-generator--disabled` for the page to style it by, and clicks are ignored. |
+
+
 ----------------------------------------------
 
 *Built with [StencilJS](https://stenciljs.com/)*
