@@ -1,6 +1,6 @@
 # Job advert endpoint
 
-`POST /api/job-advert` takes `{ "info": ... }` and an `x-visitor-id` header, and streams the advert back as JSON lines. It holds the OpenAI key, so the key never reaches a browser.
+`POST /api/job-advert` takes `{ "info": ..., "integrationKey": "jag_..." }` and streams the advert back as JSON lines. It holds the OpenAI key, so the key never reaches a browser.
 
 ## Settings
 
@@ -11,17 +11,34 @@ Set these in the host's settings page. Never commit them or paste them into chat
 | `OPENAI_API_KEY` | yes | The OpenAI key that pays for adverts. |
 | `OPENAI_MODEL` | yes | The model id, exactly as OpenAI lists it. |
 | `LIMIT_HASH_SECRET` | yes | Any long random text. Mixed into the counter keys so stored hashes cannot be turned back into IP addresses. |
-| `DAILY_VISITOR_LIMIT` | no | Adverts a day per IP address plus browser id. Default 20. |
 | `DAILY_ADDRESS_LIMIT` | no | Adverts a day per IP address. Default 100. |
 | `DAILY_TOTAL_LIMIT` | no | Adverts a day for everyone together. Default 500. |
 
 The Redis connection settings are added by the Upstash integration (step 3 below).
 
+## Integration keys
+
+Each website that uses the generator has a key, kept in Redis with its own daily limit. A key is visible in the page, so it is not a secret: a copied one can use up that website's adverts for the day, and no more.
+
+To add one, generate it in PowerShell:
+
+```powershell
+"jag_$([guid]::NewGuid().ToString('N'))"
+```
+
+Then add a String in Upstash's Data Browser, with no expiry:
+
+| Key | Value |
+| --- | --- |
+| `integration:` followed by the generated key | `{"name":"my-site","dailyLimit":20}` |
+
+Changing `dailyLimit` or deleting the record works from the next request, with no redeploy. A record without a name and a whole number above 0 is refused and logged. The limits per IP address and in total still apply on top.
+
 ## How the limit works
 
-Each advert adds one to three counters in Redis that reset at midnight UTC. A request over any of them gets `429` with `Retry-After`, before OpenAI is called. The browser id resets when someone clears their site data, which is why there is also a limit per IP address. The total is what protects the credit. If Redis cannot be reached the request is refused, since without counters there is no limit.
+Each advert adds one to three counters in Redis that reset at midnight UTC. A request over any of them gets `429` with `Retry-After`, before OpenAI is called. One counts the IP address, one the integration key and one the total. The total is what protects the credit. If Redis cannot be reached the request is refused, since without counters there is no limit.
 
-No IP address or browser id is stored, only a SHA-256 hash that changes every day.
+No IP address is stored, only a SHA-256 hash that changes every day.
 
 ## Saved adverts
 
@@ -46,7 +63,7 @@ Before you start: the repo pushed to GitHub, and an OpenAI API key.
 Check it with a request (it counts against the limit and spends a little credit):
 
 ```bash
-curl -N -X POST https://<your-project>.vercel.app/api/job-advert -H "content-type: application/json" -H "x-visitor-id: 3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b" -d '{"info":"Year 4 teacher, Leeds"}'
+curl -N -X POST https://<your-project>.vercel.app/api/job-advert -H "content-type: application/json" -d '{"info":"Year 4 teacher, Leeds","integrationKey":"jag_your_key"}'
 ```
 
 ## What the free plans allow
@@ -58,7 +75,7 @@ Read from Vercel's and Upstash's own pages on 2026-12-28. Check them again befor
 | Vercel Hobby, function invocations | 1,000,000 a month | about 15,000 a month |
 | Vercel Hobby, function duration | 300 seconds at most | `maxDuration` is set to 60; how long a real advert takes has not been measured yet |
 | Vercel Hobby, over the allowance | the feature stops until the 30 days are up, and Vercel can pause the team | |
-| Upstash Redis free, commands | 500,000 a month | up to 8 an advert, about 120,000 a month, plus 1 for each saved advert sent |
+| Upstash Redis free, commands | 500,000 a month | up to 9 an advert, about 135,000 a month, plus 2 for each saved advert sent |
 | Upstash Redis free, databases | 1 | 1 |
 
 Not confirmed:

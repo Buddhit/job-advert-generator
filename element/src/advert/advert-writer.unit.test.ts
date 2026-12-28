@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { writeAdvert, type WritingRequest } from './advert-writer';
 
 const ENDPOINT = 'https://endpoint.example/api/job-advert';
-const VISITOR_ID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+const INTEGRATION_KEY = 'jag_spec';
 
 /** A reply whose body arrives in the given chunks. */
 function streamedReply(chunks: string[]): Response {
@@ -28,7 +28,7 @@ function requestWith(overrides: Partial<WritingRequest> = {}): WritingRequest & 
   return {
     endpoint: ENDPOINT,
     info: { jobTitle: 'Teacher' },
-    visitorId: VISITOR_ID,
+    integrationKey: INTEGRATION_KEY,
     fresh: false,
     signal: new AbortController().signal,
     onHtml: vi.fn(),
@@ -39,7 +39,7 @@ function requestWith(overrides: Partial<WritingRequest> = {}): WritingRequest & 
 describe('writeAdvert', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('posts the job information with the browser id', async () => {
+  it('posts the job information with the integration key', async () => {
     const fetchMock = stubFetch(() => streamedReply(['{"type":"done"}\n']));
     const request = requestWith();
 
@@ -48,8 +48,8 @@ describe('writeAdvert', () => {
     const [address, options] = fetchMock.mock.calls[0] as [string, RequestInit];
     expect(address).toBe(ENDPOINT);
     expect(options.method).toBe('POST');
-    expect(options.headers).toEqual({ 'content-type': 'application/json', 'x-visitor-id': VISITOR_ID });
-    expect(options.body).toBe('{"info":{"jobTitle":"Teacher"}}');
+    expect(options.headers).toEqual({ 'content-type': 'application/json' });
+    expect(options.body).toBe('{"info":{"jobTitle":"Teacher"},"integrationKey":"jag_spec"}');
     expect(options.signal).toBe(request.signal);
   });
 
@@ -58,7 +58,8 @@ describe('writeAdvert', () => {
 
     await writeAdvert(requestWith({ fresh: true }));
 
-    expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].body).toBe('{"info":{"jobTitle":"Teacher"},"fresh":true}');
+    const [, options] = fetchMock.mock.calls[0] as [string, RequestInit];
+    expect(JSON.parse(options.body as string)).toMatchObject({ fresh: true });
   });
 
   it('reports the HTML so far each time more arrives, and ends with done', async () => {
@@ -93,6 +94,7 @@ describe('writeAdvert', () => {
   it.each([
     [429, 'limit_reached'],
     [400, 'invalid_request'],
+    [403, 'unknown_integration'],
     [503, 'unavailable'],
     [405, 'unavailable'],
   ])('turns status %i into %s', async (status, problem) => {

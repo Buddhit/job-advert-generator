@@ -12,10 +12,11 @@ it in a popup as it is written, and hands it back as HTML when the user presses 
 
 ## Properties
 
-| Property   | Attribute  | Description                                                                                                                  | Type                                    | Default     |
-| ---------- | ---------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------- |
-| `endpoint` | `endpoint` | For local development and tests only. Left out, the deployed endpoint is used.                                               | `string`                                | `undefined` |
-| `info`     | `info`     | What is known about the job: a sentence, or an object in any shape. The attribute takes plain text or a JSON object as text. | `string \| { [key: string]: unknown; }` | `undefined` |
+| Property         | Attribute         | Description                                                                                                                  | Type                                    | Default     |
+| ---------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------- | --------------------------------------- | ----------- |
+| `endpoint`       | `endpoint`        | For local development and tests only. Left out, the deployed endpoint is used.                                               | `string`                                | `undefined` |
+| `info`           | `info`            | What is known about the job: a sentence, or an object in any shape. The attribute takes plain text or a JSON object as text. | `string \| { [key: string]: unknown; }` | `undefined` |
+| `integrationKey` | `integration-key` | The key given to this website. Without one, the endpoint refuses to write.                                                   | `string`                                | `undefined` |
 
 
 ## Events

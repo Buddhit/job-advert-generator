@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import type { AdvertStore } from '../src/advert-cache.js';
 import type { CounterStore } from '../src/daily-limit.js';
 import { readEndpointSettings } from '../src/endpoint-settings.js';
+import type { IntegrationStore } from '../src/integration.js';
 import { handleAdvertRequest } from '../src/handle-advert-request.js';
 import { writeAdvert } from '../src/write-advert.js';
 
@@ -42,6 +43,16 @@ function redisAdvertStore(redis: Redis): AdvertStore {
   };
 }
 
+/**
+ * @description Integrations in the same Redis, one JSON record per key. They are added by hand,
+ * as the README describes.
+ * @param redis The Redis connection.
+ * @returns An integration store.
+ */
+function redisIntegrationStore(redis: Redis): IntegrationStore {
+  return { read: (integrationKey) => redis.get(`integration:${integrationKey}`) };
+}
+
 export default {
   /**
    * @description Vercel's entry point for `/api/job-advert`.
@@ -65,6 +76,7 @@ export default {
     return handleAdvertRequest(request, {
       store: redisCounterStore(redis),
       adverts: redisAdvertStore(redis),
+      integrations: redisIntegrationStore(redis),
       model: settings.model,
       limits: settings.limits,
       hashSecret: settings.hashSecret,

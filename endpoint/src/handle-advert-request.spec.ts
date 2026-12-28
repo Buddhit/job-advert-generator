@@ -5,7 +5,13 @@ import { memoryAdvertStore } from './testing/memory-advert-store.js';
 import { memoryCounterStore } from './testing/memory-counter-store.js';
 
 const URL = 'https://endpoint.example/api/job-advert';
-const VISITOR_ID = '3f2b8c1e-9a4d-4e6f-8b7a-1c2d3e4f5a6b';
+const INTEGRATION_KEY = 'jag_spec';
+
+/** An integration store that knows one key. */
+const integrationWith = (dailyLimit: number) => ({
+  read: async (integrationKey: string) =>
+    integrationKey === INTEGRATION_KEY ? { name: 'spec', dailyLimit } : null,
+});
 const ADVERT: StreamLine[] = [
   { type: 'text', text: '<h2>Teacher</h2>' },
   { type: 'text', text: '<p>Join us.</p>' },
@@ -16,8 +22,9 @@ function dependenciesWith(overrides: Partial<AdvertDependencies> = {}): AdvertDe
   return {
     store: memoryCounterStore(),
     adverts: memoryAdvertStore(),
+    integrations: integrationWith(20),
     model: 'spec-model',
-    limits: { perVisitor: 20, perAddress: 100, total: 500 },
+    limits: { perAddress: 100, total: 500 },
     hashSecret: 'spec-secret',
     addressOf: () => '203.0.113.7',
     writeAdvert: vi.fn(async function* () {
@@ -28,11 +35,14 @@ function dependenciesWith(overrides: Partial<AdvertDependencies> = {}): AdvertDe
   } as AdvertDependencies & { writeAdvert: Mock };
 }
 
-function advertRequest(info: unknown = { jobTitle: 'Teacher' }, visitorId: string | null = VISITOR_ID, fresh?: boolean): Request {
+function advertRequest(
+  info: unknown = { jobTitle: 'Teacher' },
+  { integrationKey = INTEGRATION_KEY, fresh }: { integrationKey?: string | null; fresh?: unknown } = {},
+): Request {
   return new Request(URL, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...(visitorId ? { 'x-visitor-id': visitorId } : {}) },
-    body: JSON.stringify({ info, fresh }),
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ info, integrationKey, fresh }),
   });
 }
 
@@ -73,7 +83,7 @@ describe('handleAdvertRequest', () => {
 
     expect(response.status).toBe(204);
     expect(response.headers.get('access-control-allow-methods')).toBe('POST, OPTIONS');
-    expect(response.headers.get('access-control-allow-headers')).toBe('content-type, x-visitor-id');
+    expect(response.headers.get('access-control-allow-headers')).toBe('content-type');
     expect(dependencies.writeAdvert).not.toHaveBeenCalled();
   });
 
@@ -96,10 +106,34 @@ describe('handleAdvertRequest', () => {
     expect(dependencies.writeAdvert).not.toHaveBeenCalled();
   });
 
-  it('refuses a request with no visitor id', async () => {
-    const response = await handleAdvertRequest(advertRequest('Teacher', null), dependenciesWith());
+  it('refuses a request with no integration key', async () => {
+    const response = await handleAdvertRequest(advertRequest('Teacher', { integrationKey: null }), dependenciesWith());
 
     expect(response.status).toBe(400);
+  });
+
+  it('refuses an unknown integration key with 403, even when the advert is saved', async () => {
+    const store = memoryCounterStore();
+    const dependencies = dependenciesWith({ store });
+    await (await handleAdvertRequest(advertRequest(), dependencies)).text();
+    const countedKeys = store.keys();
+
+    const response = await handleAdvertRequest(advertRequest(undefined, { integrationKey: 'jag_other' }), dependencies);
+
+    expect(response.status).toBe(403);
+    expect(await response.json()).toEqual({ error: 'unknown_integration' });
+    expect(store.keys()).toEqual(countedKeys);
+    expect(dependencies.writeAdvert).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes nothing when integrations cannot be read', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const dependencies = dependenciesWith({
+      integrations: { read: vi.fn().mockRejectedValue(new Error('redis down')) },
+    });
+
+    expect((await handleAdvertRequest(advertRequest(), dependencies)).status).toBe(503);
+    expect(dependencies.writeAdvert).not.toHaveBeenCalled();
   });
 
   it('refuses the 21st advert of the day with 429 and when to come back', async () => {
@@ -117,13 +151,11 @@ describe('handleAdvertRequest', () => {
   it('limits callers whose address is unknown together', async () => {
     const dependencies = dependenciesWith({
       addressOf: () => undefined,
-      limits: { perVisitor: 20, perAddress: 1, total: 500 },
+      limits: { perAddress: 1, total: 500 },
     });
     await handleAdvertRequest(advertRequest(), dependencies);
 
-    const otherBrowser = advertRequest('Teacher', '11111111-2222-4333-8444-555555555555');
-
-    expect((await handleAdvertRequest(otherBrowser, dependencies)).status).toBe(429);
+    expect((await handleAdvertRequest(advertRequest('Head teacher'), dependencies)).status).toBe(429);
   });
 
   it('writes nothing when the counters cannot be reached', async () => {
@@ -140,7 +172,7 @@ describe('handleAdvertRequest', () => {
   });
 
   it('sends the saved advert for the same job information, without counting or calling the model', async () => {
-    const dependencies = dependenciesWith({ limits: { perVisitor: 1, perAddress: 1, total: 1 } });
+    const dependencies = dependenciesWith({ limits: { perAddress: 1, total: 1 } });
     await (await handleAdvertRequest(advertRequest({ jobTitle: 'Teacher', salary: 'MPS' }), dependencies)).text();
 
     const response = await handleAdvertRequest(advertRequest({ salary: 'MPS', jobTitle: 'teacher ' }), dependencies);
@@ -152,11 +184,11 @@ describe('handleAdvertRequest', () => {
   });
 
   it('writes and counts a new advert when a fresh one is asked for', async () => {
-    const dependencies = dependenciesWith({ limits: { perVisitor: 2, perAddress: 100, total: 500 } });
+    const dependencies = dependenciesWith({ integrations: integrationWith(2) });
     await (await handleAdvertRequest(advertRequest(), dependencies)).text();
 
-    const fresh = await handleAdvertRequest(advertRequest(undefined, VISITOR_ID, true), dependencies);
-    const overLimit = await handleAdvertRequest(advertRequest(undefined, VISITOR_ID, true), dependencies);
+    const fresh = await handleAdvertRequest(advertRequest(undefined, { fresh: true }), dependencies);
+    const overLimit = await handleAdvertRequest(advertRequest(undefined, { fresh: true }), dependencies);
 
     expect(fresh.status).toBe(200);
     expect(overLimit.status).toBe(429);
@@ -192,7 +224,7 @@ describe('handleAdvertRequest', () => {
   });
 
   it('refuses a fresh value that is not true or false', async () => {
-    const response = await handleAdvertRequest(advertRequest('Teacher', VISITOR_ID, 'yes' as never), dependenciesWith());
+    const response = await handleAdvertRequest(advertRequest('Teacher', { fresh: 'yes' }), dependenciesWith());
 
     expect(response.status).toBe(400);
   });

@@ -8,7 +8,13 @@ export type StreamLine =
   | { type: 'error'; code: 'refused' | 'cut_off' | 'unavailable' };
 
 /** Why an advert was not written. */
-export type AdvertProblem = 'limit_reached' | 'invalid_request' | 'refused' | 'cut_off' | 'unavailable';
+export type AdvertProblem =
+  | 'limit_reached'
+  | 'invalid_request'
+  | 'unknown_integration'
+  | 'refused'
+  | 'cut_off'
+  | 'unavailable';
 
 /** How writing ended. `cancelled` means the user closed the popup. */
 export type WritingOutcome = 'done' | 'cancelled' | AdvertProblem;

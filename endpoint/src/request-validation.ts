@@ -3,10 +3,10 @@ import type { JobAdvertInfo } from './advert.type.js';
 export const MAX_BODY_BYTES = 4096;
 export const MAX_INFO_DEPTH = 5;
 
-const VISITOR_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const INTEGRATION_KEY_PATTERN = /^[\w-]{1,100}$/;
 
 /** `fresh` asks for a new advert even when one is saved for the same job information. */
-export type AdvertRequest = { info: JobAdvertInfo; visitorId: string; fresh: boolean };
+export type AdvertRequest = { info: JobAdvertInfo; integrationKey: string; fresh: boolean };
 
 export type ValidationResult =
   | { ok: true; request: AdvertRequest }
@@ -16,21 +16,19 @@ export type ValidationResult =
  * @description Checks a request before any tokens are spent. The shape of `info` is free;
  * only its size, depth and emptiness are checked, because those are what cost money.
  * @param rawBody The request body as text.
- * @param visitorIdHeader The `x-visitor-id` header, or null when it is missing.
  * @returns The parsed request, or the reason it was refused.
- * @example validateAdvertRequest('{"info":"Year 4 teacher, Leeds"}', visitorId);
+ * @example validateAdvertRequest('{"info":"Year 4 teacher, Leeds","integrationKey":"jag_0f8c"}');
  */
-export function validateAdvertRequest(
-  rawBody: string,
-  visitorIdHeader: string | null,
-): ValidationResult {
+export function validateAdvertRequest(rawBody: string): ValidationResult {
   if (new TextEncoder().encode(rawBody).length > MAX_BODY_BYTES)
     return refused(`The request is larger than ${MAX_BODY_BYTES} bytes.`);
-  if (!visitorIdHeader || !VISITOR_ID_PATTERN.test(visitorIdHeader))
-    return refused('The x-visitor-id header must be a UUID.');
 
   const body = parseJson(rawBody);
   if (!isPlainObject(body)) return refused('The request body must be a JSON object.');
+
+  const integrationKey = body['integrationKey'];
+  if (typeof integrationKey !== 'string' || !INTEGRATION_KEY_PATTERN.test(integrationKey))
+    return refused('integrationKey is missing or not a key.');
 
   const info = body['info'];
   if (typeof info !== 'string' && !isPlainObject(info))
@@ -41,7 +39,7 @@ export function validateAdvertRequest(
   if (depthOf(info) > MAX_INFO_DEPTH)
     return refused(`info is nested deeper than ${MAX_INFO_DEPTH} levels.`);
 
-  return { ok: true, request: { info, visitorId: visitorIdHeader, fresh } };
+  return { ok: true, request: { info, integrationKey, fresh } };
 }
 
 /**

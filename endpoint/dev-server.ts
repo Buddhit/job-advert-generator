@@ -60,8 +60,10 @@ createServer(async (incoming, outgoing) => {
   const response = await handleAdvertRequest(request, {
     store,
     adverts,
+    // Any key works locally.
+    integrations: { read: async () => ({ name: 'local', dailyLimit: 20 }) },
     model: result.ok ? result.settings.model : 'sample',
-    limits: result.ok ? result.settings.limits : { perVisitor: 20, perAddress: 100, total: 500 },
+    limits: result.ok ? result.settings.limits : { perAddress: 100, total: 500 },
     hashSecret: result.ok ? result.settings.hashSecret : 'local-development',
     addressOf: () => incoming.socket.remoteAddress,
     writeAdvert:

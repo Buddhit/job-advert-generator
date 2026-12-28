@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, h, it, render, vi, type Mock } from '@stencil/vitest';
 
 const ENDPOINT = 'https://endpoint.example/api/job-advert';
+const INTEGRATION_KEY = 'jag_spec';
 const INFO = { jobTitle: 'Year 4 class teacher', location: 'Leeds' };
 
 type Reply = { response: Response; send: (line: object) => void; end: () => void };
@@ -26,7 +27,7 @@ function stubFetch(reply: (options: RequestInit) => Response | Promise<Response>
 }
 
 async function renderGenerator(info: unknown = INFO) {
-  const page = await render(<job-advert-generator endpoint={ENDPOINT} info={info as never}></job-advert-generator>);
+  const page = await render(<job-advert-generator endpoint={ENDPOINT} integrationKey={INTEGRATION_KEY} info={info as never}></job-advert-generator>);
   const find = <ElementType extends HTMLElement>(name: string): ElementType | null =>
     page.root.shadowRoot!.querySelector<ElementType>(`[data-testid="job-advert-generator-${name}"]`);
 
@@ -62,7 +63,7 @@ describe('job-advert-generator', () => {
     const reply = openReply();
     const fetchMock = stubFetch(() => reply.response);
     const page = await render(
-      <job-advert-generator endpoint={ENDPOINT} info={INFO as never}>
+      <job-advert-generator endpoint={ENDPOINT} integrationKey={INTEGRATION_KEY} info={INFO as never}>
         <a slot="trigger" href="javascript:void(0);" data-testid="own-trigger-link">
           Write it for me
         </a>
@@ -80,7 +81,7 @@ describe('job-advert-generator', () => {
   it('ignores the page\'s own button and marks itself disabled without job information', async () => {
     const fetchMock = stubFetch(() => new Response(''));
     const page = await render(
-      <job-advert-generator endpoint={ENDPOINT} info={'' as never}>
+      <job-advert-generator endpoint={ENDPOINT} integrationKey={INTEGRATION_KEY} info={'' as never}>
         <a slot="trigger" href="javascript:void(0);" data-testid="own-trigger-link">
           Write it for me
         </a>
@@ -106,7 +107,7 @@ describe('job-advert-generator', () => {
     expect(generator.dialog().open).toBe(true);
     expect(generator.status()).toBe('Writing the job advert…');
     expect(generator.insertButton().disabled).toBe(true);
-    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ info: INFO });
+    expect(JSON.parse(fetchMock.mock.calls[0]![1].body as string)).toEqual({ info: INFO, integrationKey: INTEGRATION_KEY });
   });
 
   it('shows the advert as it arrives and enables Insert when it is finished', async () => {
@@ -233,26 +234,19 @@ describe('job-advert-generator', () => {
     second.send({ type: 'done' });
     await generator.settle();
 
-    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ info: INFO, fresh: true });
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ info: INFO, integrationKey: INTEGRATION_KEY, fresh: true });
     expect(generator.advert().innerHTML).toBe('<p>Second</p>');
   });
 
-  it('still writes when the browser blocks storage', async () => {
-    vi.spyOn(window, 'localStorage', 'get').mockImplementation(() => {
-      throw new DOMException('Access is denied', 'SecurityError');
-    });
-    const reply = openReply();
-    const fetchMock = stubFetch(() => reply.response);
+  it('says the website is not set up when its key is unknown, with no Try again', async () => {
+    stubFetch(() => Response.json({ error: 'unknown_integration' }, { status: 403 }));
     const generator = await renderGenerator();
 
     generator.openButton().click();
-    reply.send({ type: 'text', text: '<p>Teacher</p>' });
-    reply.send({ type: 'done' });
     await generator.settle();
-    vi.restoreAllMocks();
 
-    expect(fetchMock).toHaveBeenCalledTimes(1);
-    expect(generator.status()).toBe('The job advert is ready.');
+    expect(generator.status()).toBe('This website is not set up to write job adverts.');
+    expect(generator.retryButton()).toBeNull();
   });
 
   it('keeps Insert disabled when the advert is cut off', async () => {

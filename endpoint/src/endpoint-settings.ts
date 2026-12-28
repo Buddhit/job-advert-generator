@@ -1,6 +1,6 @@
 import type { DailyLimits } from './daily-limit.js';
 
-const DEFAULT_LIMITS: DailyLimits = { perVisitor: 20, perAddress: 100, total: 500 };
+const DEFAULT_LIMITS: DailyLimits = { perAddress: 100, total: 500 };
 
 export type EndpointSettings = {
   openAiApiKey: string;
@@ -45,7 +45,6 @@ export function readEndpointSettings(
     model: required('OPENAI_MODEL'),
     hashSecret: required('LIMIT_HASH_SECRET'),
     limits: {
-      perVisitor: limit('DAILY_VISITOR_LIMIT', DEFAULT_LIMITS.perVisitor),
       perAddress: limit('DAILY_ADDRESS_LIMIT', DEFAULT_LIMITS.perAddress),
       total: limit('DAILY_TOTAL_LIMIT', DEFAULT_LIMITS.total),
     },

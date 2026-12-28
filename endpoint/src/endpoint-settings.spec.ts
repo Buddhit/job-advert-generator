@@ -8,14 +8,14 @@ const COMPLETE = {
 };
 
 describe('readEndpointSettings', () => {
-  it('uses 20, 100 and 500 a day when no limits are set', () => {
+  it('uses 100 and 500 a day when no limits are set', () => {
     expect(readEndpointSettings(COMPLETE)).toEqual({
       ok: true,
       settings: {
         openAiApiKey: 'spec-key',
         model: 'spec-model',
         hashSecret: 'spec-secret',
-        limits: { perVisitor: 20, perAddress: 100, total: 500 },
+        limits: { perAddress: 100, total: 500 },
       },
     });
   });
@@ -23,14 +23,13 @@ describe('readEndpointSettings', () => {
   it('reads limits that are set', () => {
     const result = readEndpointSettings({
       ...COMPLETE,
-      DAILY_VISITOR_LIMIT: '5',
       DAILY_ADDRESS_LIMIT: '10',
       DAILY_TOTAL_LIMIT: '50',
     });
 
     expect(result).toMatchObject({
       ok: true,
-      settings: { limits: { perVisitor: 5, perAddress: 10, total: 50 } },
+      settings: { limits: { perAddress: 10, total: 50 } },
     });
   });
 

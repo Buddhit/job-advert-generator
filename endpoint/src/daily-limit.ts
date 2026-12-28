@@ -7,23 +7,24 @@ export type CounterStore = {
   increment(key: string, expirySeconds: number): Promise<number>;
 };
 
-export type DailyLimits = { perVisitor: number; perAddress: number; total: number };
+/** Limits for everyone. Each integration also has its own, saved with its key. */
+export type DailyLimits = { perAddress: number; total: number };
 
-export type Caller = { address: string; visitorId: string };
+export type Caller = { address: string; integrationKey: string; integrationLimit: number };
 
 export type LimitDecision = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
 /**
  * @description Counts one advert against today's limits and says whether it may be written.
- * The address counter is checked first and the total last, so a caller who is already over
- * their own limit cannot use up the total for everyone else.
+ * The address counter is checked first and the total last, so one person over their address
+ * limit cannot use up the integration's adverts, nor an integration the total.
  * @param store Where the counters live.
- * @param limits Adverts allowed per day, per visitor, per address and in total.
- * @param caller Network address and browser id of the caller.
- * @param hashSecret Secret mixed into the hashes so stored keys cannot be turned back into addresses.
+ * @param limits Adverts allowed per day, per address and in total.
+ * @param caller Network address, and the integration key with its own limit.
+ * @param hashSecret Secret mixed into the hash so stored keys cannot be turned back into addresses.
  * @param now The current time.
  * @returns Allowed, or refused with the seconds until the counters reset (midnight UTC).
- * @example await countAdvert(store, limits, { address, visitorId }, secret, new Date());
+ * @example await countAdvert(store, limits, { address, integrationKey, integrationLimit }, secret, new Date());
  */
 export async function countAdvert(
   store: CounterStore,
@@ -34,19 +35,19 @@ export async function countAdvert(
 ): Promise<LimitDecision> {
   const day = now.toISOString().slice(0, 10);
   const addressKey = `advert:${day}:address:${hashed(hashSecret, day, caller.address)}`;
-  const visitorKey = `advert:${day}:visitor:${hashed(hashSecret, day, caller.address, caller.visitorId)}`;
+  const integrationCounterKey = `advert:${day}:integration:${caller.integrationKey}`;
   const totalKey = `advert:${day}:total`;
   const refusal: LimitDecision = { allowed: false, retryAfterSeconds: secondsUntilNextDay(now) };
 
   if ((await store.increment(addressKey, SECONDS_IN_A_DAY)) > limits.perAddress) return refusal;
-  if ((await store.increment(visitorKey, SECONDS_IN_A_DAY)) > limits.perVisitor) return refusal;
+  if ((await store.increment(integrationCounterKey, SECONDS_IN_A_DAY)) > caller.integrationLimit) return refusal;
   if ((await store.increment(totalKey, SECONDS_IN_A_DAY)) > limits.total) return refusal;
 
   return { allowed: true };
 }
 
 /**
- * @description Hashes the parts of a counter key, so no address or browser id is stored.
+ * @description Hashes the parts of a counter key, so no address is stored.
  * @param parts Values that identify the counter.
  * @returns A hex SHA-256 digest.
  */

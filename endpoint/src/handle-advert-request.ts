@@ -1,13 +1,14 @@
 import { advertKey, findSavedAdvert, savedAdvertLines, savingAdvert, type AdvertStore } from './advert-cache.js';
 import type { JobAdvertInfo, StreamLine } from './advert.type.js';
 import { countAdvert, type CounterStore, type DailyLimits } from './daily-limit.js';
+import { findIntegration, type IntegrationStore } from './integration.js';
 import { validateAdvertRequest } from './request-validation.js';
 
 /** Anyone may embed the element, so every origin is allowed. No cookies are involved. */
 const CORS_HEADERS = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Methods': 'POST, OPTIONS',
-  'Access-Control-Allow-Headers': 'content-type, x-visitor-id',
+  'Access-Control-Allow-Headers': 'content-type',
   'Access-Control-Max-Age': '86400',
 };
 
@@ -17,6 +18,7 @@ const UNKNOWN_ADDRESS = 'unknown';
 export type AdvertDependencies = {
   store: CounterStore;
   adverts: AdvertStore;
+  integrations: IntegrationStore;
   /** Part of the saved advert's key, so changing model stops old adverts being used. */
   model: string;
   limits: DailyLimits;
@@ -27,12 +29,13 @@ export type AdvertDependencies = {
 };
 
 /**
- * @description Answers one request to the job advert endpoint. An advert already saved for the
+ * @description Answers one request to the job advert endpoint. Only a known integration key is
+ * answered. An advert already saved for the
  * same job information is sent back without being counted. Otherwise the request is counted
  * against the daily limits and the advert is written. Nothing is spent on a request that is refused.
  * @param request The incoming request.
  * @param dependencies The stores, limits and model call, so tests can replace them.
- * @returns 204 for the CORS preflight, 400, 405, 429 or 503 with a JSON error, or a 200 stream
+ * @returns 204 for the CORS preflight, 400, 403, 405, 429 or 503 with a JSON error, or a 200 stream
  * of JSON lines.
  * @example export default { fetch: (request) => handleAdvertRequest(request, dependencies) };
  */
@@ -44,29 +47,32 @@ export async function handleAdvertRequest(
   if (request.method !== 'POST')
     return errorResponse(405, 'method_not_allowed', { Allow: 'POST, OPTIONS' });
 
-  const validation = validateAdvertRequest(await request.text(), request.headers.get('x-visitor-id'));
+  const validation = validateAdvertRequest(await request.text());
   if (!validation.ok) return errorResponse(400, 'invalid_request', {}, validation.reason);
 
-  const { info, visitorId, fresh } = validation.request;
-  const key = advertKey(dependencies.model, info);
-  const saved = fresh ? undefined : await findSavedAdvert(dependencies.adverts, key);
-  if (saved) return advertResponse(savedAdvertLines(saved));
-
+  const { info, integrationKey, fresh } = validation.request;
   const address = dependencies.addressOf(request) ?? UNKNOWN_ADDRESS;
+  const key = advertKey(dependencies.model, info);
 
   try {
+    const integration = await findIntegration(dependencies.integrations, integrationKey);
+    if (!integration) return errorResponse(403, 'unknown_integration');
+
+    const saved = fresh ? undefined : await findSavedAdvert(dependencies.adverts, key);
+    if (saved) return advertResponse(savedAdvertLines(saved));
+
     const decision = await countAdvert(
       dependencies.store,
       dependencies.limits,
-      { address, visitorId },
+      { address, integrationKey, integrationLimit: integration.dailyLimit },
       dependencies.hashSecret,
       dependencies.now(),
     );
     if (!decision.allowed)
       return errorResponse(429, 'limit_reached', { 'Retry-After': String(decision.retryAfterSeconds) });
   } catch (error) {
-    // Without the counters there is no limit, so nothing is written.
-    console.error('Daily limit could not be checked:', error instanceof Error ? error.name : 'unknown error');
+    // Without the key's record and the counters there is no limit, so nothing is written.
+    console.error('Integration or daily limit could not be checked:', error instanceof Error ? error.name : 'unknown error');
     return errorResponse(503, 'unavailable');
   }
 

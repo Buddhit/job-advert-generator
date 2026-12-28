@@ -5,7 +5,9 @@ import { readAdvertInfo } from '../../advert/advert-info';
 import { ADVERT_TEXT } from '../../advert/advert-text';
 import { writeAdvert } from '../../advert/advert-writer';
 import type { AdvertProblem, JobAdvertInfo, WriterStatus, WritingOutcome } from '../../advert/advert.type';
-import { visitorIdFrom } from '../../advert/visitor-id';
+
+/** Problems that asking again would not fix. */
+const LASTING_PROBLEMS: AdvertProblem[] = ['limit_reached', 'invalid_request', 'unknown_integration'];
 
 /**
  * A button that writes a job advert from whatever the host page knows about the job, shows
@@ -26,6 +28,9 @@ export class JobAdvertGenerator {
    * plain text or a JSON object as text.
    */
   @Prop() info?: JobAdvertInfo;
+
+  /** The key given to this website. Without one, the endpoint refuses to write. */
+  @Prop() integrationKey?: string;
 
   /** For local development and tests only. Left out, the deployed endpoint is used. */
   @Prop() endpoint?: string;
@@ -92,7 +97,7 @@ export class JobAdvertGenerator {
       return await writeAdvert({
         endpoint: this.endpoint || ADVERT_ENDPOINT,
         info,
-        visitorId: visitorIdFrom(() => localStorage),
+        integrationKey: this.integrationKey,
         fresh,
         signal,
         onHtml: (html) => (this.advertHtml = sanitiseAdvertHtml(html)),
@@ -196,7 +201,7 @@ export class JobAdvertGenerator {
             >
               {ADVERT_TEXT.close}
             </button>
-            {this.status === 'problem' && this.problem !== 'limit_reached' && this.problem !== 'invalid_request' && (
+            {this.status === 'problem' && this.problem && !LASTING_PROBLEMS.includes(this.problem) && (
               <button
                 type="button"
                 class="generator__button"
