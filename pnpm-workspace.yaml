@@ -1,3 +1,5 @@
 packages:
   - endpoint
   - element
+allowBuilds:
+  esbuild: false
