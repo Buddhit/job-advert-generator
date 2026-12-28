@@ -11,13 +11,18 @@
   <body>
     <h1>A page with no framework</h1>
 
-    <job-advert-generator endpoint="http://localhost:8787/api/job-advert"></job-advert-generator>
+    <job-advert-generator></job-advert-generator>
 
     <h2>Inserted advert</h2>
     <div id="inserted"></div>
 
     <script>
       const generator = document.querySelector('job-advert-generator');
+
+      // Local runs use the local endpoint (pnpm dev in endpoint/). Hosted, the built-in address is used.
+      if (['localhost', '127.0.0.1'].includes(location.hostname)) {
+        generator.endpoint = 'http://localhost:8787/api/job-advert';
+      }
 
       generator.info = {
         jobTitle: 'Year 4 class teacher',

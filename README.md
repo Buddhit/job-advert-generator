@@ -37,6 +37,15 @@ Two parts:
 - Each browser gets 20 adverts a day.
 - For your privacy notice: the job information is sent to our endpoint and on to OpenAI to write the advert, and the element keeps one random id in the browser's `localStorage` to count the daily limit. Do not put personal data in `info`.
 
+## Hosting the script
+
+The script is served from a second Vercel project built from this repo.
+
+1. In Vercel, add a new project and import this repo again.
+2. Set **Root Directory** to `element` and the preset to **Other**. Leave everything else empty: `element/vercel.json` sets the build command, the output folder (`www`) and the header that lets other sites load the script.
+3. No environment variables are needed.
+4. Deploy. The script is at `https://<element-project>.vercel.app/build/job-advert-generator.esm.js`, and the project's home page is a demo.
+
 ## Run it locally
 
 No accounts or keys are needed. The local endpoint streams a sample advert and does not call OpenAI.
