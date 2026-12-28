@@ -37,6 +37,12 @@ Two parts:
 - Each browser gets 20 adverts a day.
 - For your privacy notice: the job information is sent to our endpoint and on to OpenAI to write the advert, and the element keeps one random id in the browser's `localStorage` to count the daily limit. Do not put personal data in `info`.
 
+## Demo app
+
+`demo/` is a plain JavaScript "post a job" form with no framework and no build step. It loads the hosted script, keeps the generator's `info` in step with the form, and puts the inserted advert in the description box.
+
+Open `demo/index.html` in a browser. Pressing the button calls the live endpoint, so it spends a little OpenAI credit and counts against the daily limit.
+
 ## Hosting the script
 
 The script is served from a second Vercel project built from this repo.

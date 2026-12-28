@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Post a job: job advert generator demo</title>
+    <link rel="stylesheet" href="styles.css" />
+
+    <!-- The only thing a site needs to load. -->
+    <script type="module" src="https://job-advert-generator-rho.vercel.app/build/job-advert-generator.esm.js"></script>
+    <script defer src="app.js"></script>
+  </head>
+  <body>
+    <main class="page">
+      <h1>Post a job</h1>
+      <p class="page__intro">
+        Fill in what you know, then let the generator write the advert. Nothing here uses a framework or a build step.
+      </p>
+
+      <form class="job-form" id="job-form" data-testid="demo-job-form">
+        <label class="job-form__field">
+          <span>Job title</span>
+          <input name="jobTitle" data-testid="demo-job-title-input" value="Year 4 class teacher" />
+        </label>
+
+        <label class="job-form__field">
+          <span>Location (optional)</span>
+          <input name="location" data-testid="demo-location-input" value="Leeds" />
+        </label>
+
+        <label class="job-form__field">
+          <span>Contract (optional)</span>
+          <input name="contract" data-testid="demo-contract-input" value="Maternity cover, full time" />
+        </label>
+
+        <label class="job-form__field">
+          <span>Anything else (optional)</span>
+          <textarea name="notes" rows="3" data-testid="demo-notes-input">Two form entry primary. Leads on English and Maths.</textarea>
+        </label>
+
+        <div class="job-form__field">
+          <span>Job description</span>
+          <job-advert-generator id="generator"></job-advert-generator>
+          <div class="job-form__description" id="description" data-testid="demo-description-region">
+            <p class="job-form__empty">No description yet. Press "Write job advert".</p>
+          </div>
+        </div>
+      </form>
+    </main>
+  </body>
+</html>

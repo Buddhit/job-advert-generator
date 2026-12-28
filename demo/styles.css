@@ -1,0 +1,58 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  color: #1f2937;
+  background: #f3f4f6;
+}
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+.page__intro {
+  color: #4b5563;
+}
+
+.job-form {
+  display: grid;
+  gap: 1.25rem;
+  padding: 1.5rem;
+  background: #fff;
+  border: 1px solid #d1d5db;
+  border-radius: 0.5rem;
+}
+
+.job-form__field {
+  display: grid;
+  gap: 0.375rem;
+  font-weight: 600;
+}
+
+.job-form__field input,
+.job-form__field textarea {
+  padding: 0.5rem 0.625rem;
+  font: inherit;
+  font-weight: 400;
+  border: 1px solid #9ca3af;
+  border-radius: 0.375rem;
+}
+
+.job-form__description {
+  min-height: 6rem;
+  padding: 0.25rem 1rem;
+  font-weight: 400;
+  border: 1px solid #d1d5db;
+  border-radius: 0.375rem;
+}
+
+.job-form__empty {
+  color: #6b7280;
+}
+
+/* The generator's own theme hooks. */
+job-advert-generator {
+  justify-self: start;
+  --job-advert-accent: #0f766e;
+}
