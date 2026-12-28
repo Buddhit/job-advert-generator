@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { StreamLine } from './advert.type.js';
 import { handleAdvertRequest, type AdvertDependencies } from './handle-advert-request.js';
+import { memoryAdvertStore } from './testing/memory-advert-store.js';
 import { memoryCounterStore } from './testing/memory-counter-store.js';
 
 const URL = 'https://endpoint.example/api/job-advert';
@@ -14,6 +15,8 @@ const ADVERT: StreamLine[] = [
 function dependenciesWith(overrides: Partial<AdvertDependencies> = {}): AdvertDependencies & { writeAdvert: Mock } {
   return {
     store: memoryCounterStore(),
+    adverts: memoryAdvertStore(),
+    model: 'spec-model',
     limits: { perVisitor: 20, perAddress: 100, total: 500 },
     hashSecret: 'spec-secret',
     addressOf: () => '203.0.113.7',
@@ -25,11 +28,11 @@ function dependenciesWith(overrides: Partial<AdvertDependencies> = {}): AdvertDe
   } as AdvertDependencies & { writeAdvert: Mock };
 }
 
-function advertRequest(info: unknown = { jobTitle: 'Teacher' }, visitorId: string | null = VISITOR_ID): Request {
+function advertRequest(info: unknown = { jobTitle: 'Teacher' }, visitorId: string | null = VISITOR_ID, fresh?: boolean): Request {
   return new Request(URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json', ...(visitorId ? { 'x-visitor-id': visitorId } : {}) },
-    body: JSON.stringify({ info }),
+    body: JSON.stringify({ info, fresh }),
   });
 }
 
@@ -101,7 +104,7 @@ describe('handleAdvertRequest', () => {
 
   it('refuses the 21st advert of the day with 429 and when to come back', async () => {
     const dependencies = dependenciesWith();
-    for (let count = 0; count < 20; count++) await handleAdvertRequest(advertRequest(), dependencies);
+    for (let count = 0; count < 20; count++) await handleAdvertRequest(advertRequest(`Teacher ${count}`), dependencies);
 
     const response = await handleAdvertRequest(advertRequest(), dependencies);
 
@@ -134,6 +137,64 @@ describe('handleAdvertRequest', () => {
     expect(response.status).toBe(503);
     expect(await response.json()).toEqual({ error: 'unavailable' });
     expect(dependencies.writeAdvert).not.toHaveBeenCalled();
+  });
+
+  it('sends the saved advert for the same job information, without counting or calling the model', async () => {
+    const dependencies = dependenciesWith({ limits: { perVisitor: 1, perAddress: 1, total: 1 } });
+    await (await handleAdvertRequest(advertRequest({ jobTitle: 'Teacher', salary: 'MPS' }), dependencies)).text();
+
+    const response = await handleAdvertRequest(advertRequest({ salary: 'MPS', jobTitle: 'teacher ' }), dependencies);
+
+    expect(response.status).toBe(200);
+    const lines = (await response.text()).trim().split('\n').map((line) => JSON.parse(line));
+    expect(lines).toEqual([{ type: 'text', text: '<h2>Teacher</h2><p>Join us.</p>' }, { type: 'done' }]);
+    expect(dependencies.writeAdvert).toHaveBeenCalledTimes(1);
+  });
+
+  it('writes and counts a new advert when a fresh one is asked for', async () => {
+    const dependencies = dependenciesWith({ limits: { perVisitor: 2, perAddress: 100, total: 500 } });
+    await (await handleAdvertRequest(advertRequest(), dependencies)).text();
+
+    const fresh = await handleAdvertRequest(advertRequest(undefined, VISITOR_ID, true), dependencies);
+    const overLimit = await handleAdvertRequest(advertRequest(undefined, VISITOR_ID, true), dependencies);
+
+    expect(fresh.status).toBe(200);
+    expect(overLimit.status).toBe(429);
+    expect(dependencies.writeAdvert).toHaveBeenCalledTimes(2);
+  });
+
+  it('does not save an advert that was cut off', async () => {
+    const dependencies = dependenciesWith({
+      writeAdvert: vi.fn(async function* (): AsyncGenerator<StreamLine> {
+        yield { type: 'text', text: '<p>Tea' };
+        yield { type: 'error', code: 'cut_off' };
+      }),
+    });
+    await (await handleAdvertRequest(advertRequest(), dependencies)).text();
+
+    await handleAdvertRequest(advertRequest(), dependencies);
+
+    expect(dependencies.writeAdvert).toHaveBeenCalledTimes(2);
+  });
+
+  it('still writes the advert when saved adverts cannot be read or saved', async () => {
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const failing = vi.fn().mockRejectedValue(new Error('redis down'));
+
+    const response = await handleAdvertRequest(
+      advertRequest(),
+      dependenciesWith({ adverts: { read: failing, save: failing } }),
+    );
+
+    expect(response.status).toBe(200);
+    expect((await response.text()).trim().endsWith('{"type":"done"}')).toBe(true);
+    expect(failing).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses a fresh value that is not true or false', async () => {
+    const response = await handleAdvertRequest(advertRequest('Teacher', VISITOR_ID, 'yes' as never), dependenciesWith());
+
+    expect(response.status).toBe(400);
   });
 
   it('passes the request signal on, so writing stops when the caller goes away', async () => {

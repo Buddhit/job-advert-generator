@@ -4,6 +4,7 @@ import OpenAI from 'openai';
 import type { JobAdvertInfo, StreamLine } from './src/advert.type.js';
 import { readEndpointSettings } from './src/endpoint-settings.js';
 import { handleAdvertRequest } from './src/handle-advert-request.js';
+import { memoryAdvertStore } from './src/testing/memory-advert-store.js';
 import { memoryCounterStore } from './src/testing/memory-counter-store.js';
 import { writeAdvert } from './src/write-advert.js';
 
@@ -45,6 +46,7 @@ async function* writeSampleAdvert(_info: JobAdvertInfo, signal: AbortSignal): As
 const result = readEndpointSettings(process.env);
 const client = result.ok ? new OpenAI({ apiKey: result.settings.openAiApiKey }) : undefined;
 const store = memoryCounterStore();
+const adverts = memoryAdvertStore();
 
 createServer(async (incoming, outgoing) => {
   const hasBody = incoming.method !== 'GET' && incoming.method !== 'HEAD' && incoming.method !== 'OPTIONS';
@@ -57,6 +59,8 @@ createServer(async (incoming, outgoing) => {
 
   const response = await handleAdvertRequest(request, {
     store,
+    adverts,
+    model: result.ok ? result.settings.model : 'sample',
     limits: result.ok ? result.settings.limits : { perVisitor: 20, perAddress: 100, total: 500 },
     hashSecret: result.ok ? result.settings.hashSecret : 'local-development',
     addressOf: () => incoming.socket.remoteAddress,

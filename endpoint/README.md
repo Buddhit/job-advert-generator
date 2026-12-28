@@ -23,6 +23,12 @@ Each advert adds one to three counters in Redis that reset at midnight UTC. A re
 
 No IP address or browser id is stored, only a SHA-256 hash that changes every day.
 
+## Saved adverts
+
+A finished advert is kept in Redis for 24 hours, under a SHA-256 hash of the job information, the model and the prompt. The same information again gets the saved advert, which costs nothing and is not counted. Field order, capitals and spacing do not matter; any other change writes a new advert. Send `"fresh": true` beside `info` to skip the saved advert and write a new one, which is counted and replaces it.
+
+The advert's text is stored, including anything from the job information that the model put in it. The job information itself is not.
+
 ## Deploying to Vercel for the first time
 
 Vercel runs the function when a request arrives; there is no server to look after. It deploys from GitHub on every push.
@@ -52,7 +58,7 @@ Read from Vercel's and Upstash's own pages on 2026-12-28. Check them again befor
 | Vercel Hobby, function invocations | 1,000,000 a month | about 15,000 a month |
 | Vercel Hobby, function duration | 300 seconds at most | `maxDuration` is set to 60; how long a real advert takes has not been measured yet |
 | Vercel Hobby, over the allowance | the feature stops until the 30 days are up, and Vercel can pause the team | |
-| Upstash Redis free, commands | 500,000 a month | up to 6 an advert, about 90,000 a month |
+| Upstash Redis free, commands | 500,000 a month | up to 8 an advert, about 120,000 a month, plus 1 for each saved advert sent |
 | Upstash Redis free, databases | 1 | 1 |
 
 Not confirmed:

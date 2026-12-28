@@ -1,6 +1,7 @@
 import { Redis } from '@upstash/redis';
 import { ipAddress } from '@vercel/functions';
 import OpenAI from 'openai';
+import type { AdvertStore } from '../src/advert-cache.js';
 import type { CounterStore } from '../src/daily-limit.js';
 import { readEndpointSettings } from '../src/endpoint-settings.js';
 import { handleAdvertRequest } from '../src/handle-advert-request.js';
@@ -11,17 +12,32 @@ export const config = { maxDuration: 60 };
 /**
  * @description Counters in Upstash Redis. The connection comes from the variables the Vercel
  * integration adds to the project.
+ * @param redis The Redis connection.
  * @returns A counter store.
  */
-function redisCounterStore(): CounterStore {
-  const redis = Redis.fromEnv();
-
+function redisCounterStore(redis: Redis): CounterStore {
   return {
     async increment(key, expirySeconds) {
       const count = await redis.incr(key);
       if (count === 1) await redis.expire(key, expirySeconds);
 
       return count;
+    },
+  };
+}
+
+/**
+ * @description Finished adverts in the same Redis. Each one expires by itself.
+ * @param redis The Redis connection.
+ * @returns An advert store.
+ */
+function redisAdvertStore(redis: Redis): AdvertStore {
+  return {
+    async read(key) {
+      return (await redis.get<string>(key)) ?? undefined;
+    },
+    async save(key, advert, expirySeconds) {
+      await redis.set(key, advert, { ex: expirySeconds });
     },
   };
 }
@@ -44,9 +60,12 @@ export default {
 
     const { settings } = result;
     const client = new OpenAI({ apiKey: settings.openAiApiKey });
+    const redis = Redis.fromEnv();
 
     return handleAdvertRequest(request, {
-      store: redisCounterStore(),
+      store: redisCounterStore(redis),
+      adverts: redisAdvertStore(redis),
+      model: settings.model,
       limits: settings.limits,
       hashSecret: settings.hashSecret,
       addressOf: ipAddress,

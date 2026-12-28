@@ -5,6 +5,8 @@ export type WritingRequest = {
   endpoint: string;
   info: JobAdvertInfo;
   visitorId: string;
+  /** True to write a new advert even when the endpoint has one saved for this information. */
+  fresh: boolean;
   signal: AbortSignal;
   /** Called with all the advert HTML received so far, each time more arrives. */
   onHtml: (html: string) => void;
@@ -13,16 +15,16 @@ export type WritingRequest = {
 /**
  * @description Asks the endpoint for a job advert and reports its HTML as it streams in.
  * Never throws: every failure comes back as an outcome the element has a sentence for.
- * @param request Endpoint address, job information, browser id, abort signal and listener.
+ * @param request Endpoint address, job information, browser id, whether to skip a saved advert, abort signal and listener.
  * @returns `done`, `cancelled` when the signal was aborted, or the problem.
- * @example const outcome = await writeAdvert({ endpoint, info, visitorId, signal, onHtml });
+ * @example const outcome = await writeAdvert({ endpoint, info, visitorId, fresh: false, signal, onHtml });
  */
 export async function writeAdvert(request: WritingRequest): Promise<WritingOutcome> {
   try {
     const response = await fetch(request.endpoint, {
       method: 'POST',
       headers: { 'content-type': 'application/json', 'x-visitor-id': request.visitorId },
-      body: JSON.stringify({ info: request.info }),
+      body: JSON.stringify({ info: request.info, ...(request.fresh && { fresh: true }) }),
       signal: request.signal,
     });
     if (!response.ok || !response.body) return problemForStatus(response.status);

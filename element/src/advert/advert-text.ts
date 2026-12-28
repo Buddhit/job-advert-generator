@@ -9,6 +9,7 @@ export const ADVERT_TEXT = {
   insert: 'Insert',
   close: 'Close',
   retry: 'Try again',
+  writeAgain: 'Write again',
   problems: {
     limit_reached: 'Today’s limit of job adverts has been reached. Please try again tomorrow.',
     invalid_request: 'There is not enough job information to write an advert.',

@@ -11,7 +11,7 @@ describe('validateAdvertRequest', () => {
 
     expect(result).toEqual({
       ok: true,
-      request: { info: 'Year 4 teacher, Leeds', visitorId: VISITOR_ID },
+      request: { info: 'Year 4 teacher, Leeds', visitorId: VISITOR_ID, fresh: false },
     });
   });
 

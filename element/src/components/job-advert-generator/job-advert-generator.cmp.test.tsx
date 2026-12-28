@@ -36,6 +36,7 @@ async function renderGenerator(info: unknown = INFO) {
     insertButton: () => find<HTMLButtonElement>('insert-button')!,
     closeButton: () => find<HTMLButtonElement>('close-button')!,
     retryButton: () => find<HTMLButtonElement>('retry-button'),
+    writeAgainButton: () => find<HTMLButtonElement>('write-again-button'),
     advert: () => find<HTMLElement>('advert-region')!,
     status: () => find<HTMLElement>('status-text')!.textContent,
     dialog: () => page.root.shadowRoot!.querySelector('dialog')!,
@@ -213,6 +214,27 @@ describe('job-advert-generator', () => {
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(generator.status()).toBe('The job advert is ready.');
     expect(generator.insertButton().disabled).toBe(false);
+  });
+
+  it('offers Write again once finished, which asks for a fresh advert', async () => {
+    const [first, second] = [openReply(), openReply()];
+    const replies = [first.response, second.response];
+    const fetchMock = stubFetch(() => replies.shift()!);
+    const generator = await renderGenerator();
+    generator.openButton().click();
+    await generator.settle();
+    expect(generator.writeAgainButton()).toBeNull();
+
+    first.send({ type: 'text', text: '<p>First</p>' });
+    first.send({ type: 'done' });
+    await generator.settle();
+    generator.writeAgainButton()!.click();
+    second.send({ type: 'text', text: '<p>Second</p>' });
+    second.send({ type: 'done' });
+    await generator.settle();
+
+    expect(JSON.parse(fetchMock.mock.calls[1]![1].body as string)).toEqual({ info: INFO, fresh: true });
+    expect(generator.advert().innerHTML).toBe('<p>Second</p>');
   });
 
   it('still writes when the browser blocks storage', async () => {

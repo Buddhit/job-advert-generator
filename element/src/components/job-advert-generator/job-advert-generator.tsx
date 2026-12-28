@@ -54,9 +54,10 @@ export class JobAdvertGenerator {
   /**
    * @description Writes the advert, showing it as it arrives. A run that was cancelled or
    * replaced by a newer one leaves the popup alone.
+   * @param fresh True to write a new advert even when one is saved for this information.
    * @returns A promise that settles when writing has ended.
    */
-  private async startWriting(): Promise<void> {
+  private async startWriting(fresh = false): Promise<void> {
     const reading = readAdvertInfo(this.info);
     if (!reading.ok) return;
 
@@ -67,7 +68,7 @@ export class JobAdvertGenerator {
     this.advertHtml = '';
     this.problem = undefined;
 
-    const outcome = await this.outcomeOfWriting(reading.info, writing.signal);
+    const outcome = await this.outcomeOfWriting(reading.info, fresh, writing.signal);
     if (outcome === 'cancelled' || this.writing !== writing) return;
 
     if (outcome === 'done') {
@@ -82,15 +83,17 @@ export class JobAdvertGenerator {
    * @description Asks for the advert and shows it as it arrives. Anything unexpected, such as
    * a browser with no way to make an id, ends as `unavailable` so the popup never hangs.
    * @param info The job information to send.
+   * @param fresh True to skip a saved advert.
    * @param signal Aborted when the popup closes.
    * @returns How writing ended.
    */
-  private async outcomeOfWriting(info: JobAdvertInfo, signal: AbortSignal): Promise<WritingOutcome> {
+  private async outcomeOfWriting(info: JobAdvertInfo, fresh: boolean, signal: AbortSignal): Promise<WritingOutcome> {
     try {
       return await writeAdvert({
         endpoint: this.endpoint || ADVERT_ENDPOINT,
         info,
         visitorId: visitorIdFrom(() => localStorage),
+        fresh,
         signal,
         onHtml: (html) => (this.advertHtml = sanitiseAdvertHtml(html)),
       });
@@ -201,6 +204,16 @@ export class JobAdvertGenerator {
                 onClick={() => void this.startWriting()}
               >
                 {ADVERT_TEXT.retry}
+              </button>
+            )}
+            {this.status === 'done' && (
+              <button
+                type="button"
+                class="generator__button"
+                data-testid="job-advert-generator-write-again-button"
+                onClick={() => void this.startWriting(true)}
+              >
+                {ADVERT_TEXT.writeAgain}
               </button>
             )}
             <button

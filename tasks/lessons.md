@@ -19,3 +19,8 @@
 
 - The stream reader returned on `done` before reporting the text that arrived in the same chunk, so the end of the advert was missing. A test with realistic chunking caught it.
 - Rule: report each piece as it is read, and test streams with lines split and joined across chunks.
+
+## 2026-12-28: use current syntax
+
+- Correction: "try to use latest syntax, not + to join string."
+- Rule: template literals, `const` and arrow functions in new JavaScript, including the AngularJS files, which already use them. Never join strings with `+`.

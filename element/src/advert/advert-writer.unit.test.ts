@@ -29,6 +29,7 @@ function requestWith(overrides: Partial<WritingRequest> = {}): WritingRequest & 
     endpoint: ENDPOINT,
     info: { jobTitle: 'Teacher' },
     visitorId: VISITOR_ID,
+    fresh: false,
     signal: new AbortController().signal,
     onHtml: vi.fn(),
     ...overrides,
@@ -50,6 +51,14 @@ describe('writeAdvert', () => {
     expect(options.headers).toEqual({ 'content-type': 'application/json', 'x-visitor-id': VISITOR_ID });
     expect(options.body).toBe('{"info":{"jobTitle":"Teacher"}}');
     expect(options.signal).toBe(request.signal);
+  });
+
+  it('asks for a fresh advert when told to', async () => {
+    const fetchMock = stubFetch(() => streamedReply(['{"type":"done"}\n']));
+
+    await writeAdvert(requestWith({ fresh: true }));
+
+    expect((fetchMock.mock.calls[0] as [string, RequestInit])[1].body).toBe('{"info":{"jobTitle":"Teacher"},"fresh":true}');
   });
 
   it('reports the HTML so far each time more arrives, and ends with done', async () => {

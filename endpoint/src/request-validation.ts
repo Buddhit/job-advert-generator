@@ -5,7 +5,8 @@ export const MAX_INFO_DEPTH = 5;
 
 const VISITOR_ID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export type AdvertRequest = { info: JobAdvertInfo; visitorId: string };
+/** `fresh` asks for a new advert even when one is saved for the same job information. */
+export type AdvertRequest = { info: JobAdvertInfo; visitorId: string; fresh: boolean };
 
 export type ValidationResult =
   | { ok: true; request: AdvertRequest }
@@ -35,10 +36,12 @@ export function validateAdvertRequest(
   if (typeof info !== 'string' && !isPlainObject(info))
     return refused('info must be text or an object.');
   if (!hasContent(info)) return refused('info is empty.');
+  const fresh = body['fresh'] ?? false;
+  if (typeof fresh !== 'boolean') return refused('fresh must be true or false.');
   if (depthOf(info) > MAX_INFO_DEPTH)
     return refused(`info is nested deeper than ${MAX_INFO_DEPTH} levels.`);
 
-  return { ok: true, request: { info, visitorId: visitorIdHeader } };
+  return { ok: true, request: { info, visitorId: visitorIdHeader, fresh } };
 }
 
 /**

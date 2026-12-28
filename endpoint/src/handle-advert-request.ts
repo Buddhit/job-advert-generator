@@ -1,3 +1,4 @@
+import { advertKey, findSavedAdvert, savedAdvertLines, savingAdvert, type AdvertStore } from './advert-cache.js';
 import type { JobAdvertInfo, StreamLine } from './advert.type.js';
 import { countAdvert, type CounterStore, type DailyLimits } from './daily-limit.js';
 import { validateAdvertRequest } from './request-validation.js';
@@ -15,6 +16,9 @@ const UNKNOWN_ADDRESS = 'unknown';
 
 export type AdvertDependencies = {
   store: CounterStore;
+  adverts: AdvertStore;
+  /** Part of the saved advert's key, so changing model stops old adverts being used. */
+  model: string;
   limits: DailyLimits;
   hashSecret: string;
   addressOf: (request: Request) => string | undefined;
@@ -23,10 +27,11 @@ export type AdvertDependencies = {
 };
 
 /**
- * @description Answers one request to the job advert endpoint: checks it, counts it against
- * the daily limits, then streams the advert. Nothing is spent on a request that is refused.
+ * @description Answers one request to the job advert endpoint. An advert already saved for the
+ * same job information is sent back without being counted. Otherwise the request is counted
+ * against the daily limits and the advert is written. Nothing is spent on a request that is refused.
  * @param request The incoming request.
- * @param dependencies The counter store, limits and model call, so tests can replace them.
+ * @param dependencies The stores, limits and model call, so tests can replace them.
  * @returns 204 for the CORS preflight, 400, 405, 429 or 503 with a JSON error, or a 200 stream
  * of JSON lines.
  * @example export default { fetch: (request) => handleAdvertRequest(request, dependencies) };
@@ -42,7 +47,11 @@ export async function handleAdvertRequest(
   const validation = validateAdvertRequest(await request.text(), request.headers.get('x-visitor-id'));
   if (!validation.ok) return errorResponse(400, 'invalid_request', {}, validation.reason);
 
-  const { info, visitorId } = validation.request;
+  const { info, visitorId, fresh } = validation.request;
+  const key = advertKey(dependencies.model, info);
+  const saved = fresh ? undefined : await findSavedAdvert(dependencies.adverts, key);
+  if (saved) return advertResponse(savedAdvertLines(saved));
+
   const address = dependencies.addressOf(request) ?? UNKNOWN_ADDRESS;
 
   try {
@@ -61,7 +70,16 @@ export async function handleAdvertRequest(
     return errorResponse(503, 'unavailable');
   }
 
-  return new Response(linesAsStream(dependencies.writeAdvert(info, request.signal)), {
+  return advertResponse(savingAdvert(dependencies.writeAdvert(info, request.signal), dependencies.adverts, key));
+}
+
+/**
+ * @description Builds the reply that streams an advert.
+ * @param lines The advert's lines.
+ * @returns A 200 stream of JSON lines.
+ */
+function advertResponse(lines: AsyncIterable<StreamLine>): Response {
+  return new Response(linesAsStream(lines), {
     status: 200,
     headers: {
       ...CORS_HEADERS,
