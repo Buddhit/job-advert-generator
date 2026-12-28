@@ -1,0 +1,82 @@
+# Job advert generator
+
+A web component that writes a job advert. The host page gives it whatever it knows about the job, the user clicks a button, the advert is written into a popup as it streams, and Insert hands it back as HTML.
+
+Two parts:
+
+| Folder | What it is |
+| --- | --- |
+| `element/` | The `<job-advert-generator>` custom element, built with Stencil. |
+| `endpoint/` | A serverless function that holds the OpenAI key, limits use and streams the advert. See its [README](endpoint/README.md) for deploying to Vercel. |
+
+## Use it on a page
+
+```html
+<script type="module" src="https://<where-the-build-is-hosted>/job-advert-generator.esm.js"></script>
+
+<job-advert-generator></job-advert-generator>
+
+<script>
+  const generator = document.querySelector('job-advert-generator');
+
+  generator.info = {
+    jobTitle: 'Year 4 class teacher',
+    location: 'Leeds',
+    contract: 'Maternity cover, full time',
+  };
+
+  generator.addEventListener('advertInserted', (event) => {
+    console.log(event.detail.html);
+  });
+</script>
+```
+
+- `info` has no fixed shape: an object with any keys and nesting, or a sentence of text. It must not be empty and must fit in 4 KB as JSON. As an attribute it takes plain text or a JSON object.
+- `advertInserted` carries `{ html }`, limited to `h2 h3 p ul ol li strong em` with no attributes.
+- Colours and corner radius can be changed with the `--job-advert-*` custom properties listed at the top of `job-advert-generator.css`.
+- Each browser gets 20 adverts a day.
+- For your privacy notice: the job information is sent to our endpoint and on to OpenAI to write the advert, and the element keeps one random id in the browser's `localStorage` to count the daily limit. Do not put personal data in `info`.
+
+## Run it locally
+
+No accounts or keys are needed. The local endpoint streams a sample advert and does not call OpenAI.
+
+```bash
+corepack enable
+```
+
+```bash
+pnpm install
+```
+
+In one terminal, the endpoint on port 8787:
+
+```bash
+pnpm --filter job-advert-endpoint dev
+```
+
+In another, the element with a plain host page on port 3333:
+
+```bash
+pnpm --filter job-advert-generator-element start
+```
+
+## Checks
+
+```bash
+pnpm test
+```
+
+Type-check the endpoint:
+
+```bash
+pnpm typecheck
+```
+
+Build the element, which also type-checks it:
+
+```bash
+pnpm build
+```
+
+The element's component tests run in headless Chromium. The first time, install it with `pnpm --filter job-advert-generator-element exec playwright install chromium`.

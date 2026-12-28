@@ -1,0 +1,22 @@
+{
+  "name": "job-advert-endpoint",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "dev": "tsx dev-server.ts"
+  },
+  "dependencies": {
+    "@upstash/redis": "1.41.1",
+    "@vercel/functions": "^4.0.8",
+    "openai": "7.82.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "tsx": "^4.23.16",
+    "typescript": "7.1.2",
+    "vitest": "5.1.2"
+  }
+}

@@ -1,0 +1,10 @@
+node_modules/
+dist/
+www/
+loader/
+.stencil/
+.vercel/
+coverage/
+
+.env
+.env.*

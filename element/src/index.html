@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html dir="ltr" lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Job advert generator: host page</title>
+
+    <script type="module" src="/build/job-advert-generator.esm.js"></script>
+    <script nomodule src="/build/job-advert-generator.js"></script>
+  </head>
+  <body>
+    <h1>A page with no framework</h1>
+
+    <job-advert-generator endpoint="http://localhost:8787/api/job-advert"></job-advert-generator>
+
+    <h2>Inserted advert</h2>
+    <div id="inserted"></div>
+
+    <script>
+      const generator = document.querySelector('job-advert-generator');
+
+      generator.info = {
+        jobTitle: 'Year 4 class teacher',
+        location: 'Leeds',
+        contract: 'Maternity cover, full time',
+        school: 'Two form entry primary',
+        subjects: ['English', 'Maths'],
+      };
+
+      generator.addEventListener('advertInserted', (event) => {
+        document.querySelector('#inserted').innerHTML = event.detail.html;
+      });
+    </script>
+  </body>
+</html>
