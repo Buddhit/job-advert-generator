@@ -38,6 +38,14 @@ describe('sanitiseAdvertHtml', () => {
     );
   });
 
+  it('removes line breaks around paragraphs and lists but keeps spaces between words', () => {
+    const html = '<p>A <strong>great</strong> <em>team</em>.</p>\n\n<ul>\n  <li>Plan</li>\n  <li>Teach</li>\n</ul>\n';
+
+    expect(sanitiseAdvertHtml(html)).toBe(
+      '<p>A <strong>great</strong> <em>team</em>.</p><ul><li>Plan</li><li>Teach</li></ul>',
+    );
+  });
+
   it('closes tags left open by a half-written advert', () => {
     expect(sanitiseAdvertHtml('<p>Teacher</p><p>Join')).toBe('<p>Teacher</p><p>Join</p>');
   });
