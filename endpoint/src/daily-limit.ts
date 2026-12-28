@@ -8,25 +8,25 @@ export type CounterStore = {
   decrement(key: string): Promise<void>;
 };
 
-/** Limits for everyone. Each integration also has its own, saved with its key. */
+/** Limits that do not depend on the account. */
 export type DailyLimits = { perAddress: number; total: number };
 
-export type Caller = { address: string; integrationKey: string; integrationLimit: number };
+export type Caller = { address: string; accountId: string; accountLimit: number };
 
 export type LimitDecision = { allowed: true } | { allowed: false; retryAfterSeconds: number };
 
 /**
  * @description Counts one advert against today's limits and says whether it may be written.
  * The address counter is checked first and the total last, so one person over their address
- * limit cannot use up the integration's adverts, nor an integration the total. A refused
+ * limit cannot use up the account's adverts, nor an account the total. A refused
  * request is taken back off every counter it was added to, so only allowed adverts count.
  * @param store Where the counters live.
  * @param limits Adverts allowed per day, per address and in total.
- * @param caller Network address, and the integration key with its own limit.
+ * @param caller Network address, and the account with its own limit.
  * @param hashSecret Secret mixed into the hash so stored keys cannot be turned back into addresses.
  * @param now The current time.
  * @returns Allowed, or refused with the seconds until the counters reset (midnight UTC).
- * @example await countAdvert(store, limits, { address, integrationKey, integrationLimit }, secret, new Date());
+ * @example await countAdvert(store, limits, { address, accountId, accountLimit }, secret, new Date());
  */
 export async function countAdvert(
   store: CounterStore,
@@ -37,13 +37,13 @@ export async function countAdvert(
 ): Promise<LimitDecision> {
   const day = now.toISOString().slice(0, 10);
   const addressKey = `advert:${day}:address:${hashed(hashSecret, day, caller.address)}`;
-  const integrationCounterKey = `advert:${day}:integration:${caller.integrationKey}`;
+  const accountKey = `advert:${day}:account:${caller.accountId}`;
   const totalKey = `advert:${day}:total`;
   const refusal: LimitDecision = { allowed: false, retryAfterSeconds: secondsUntilNextDay(now) };
 
   const counters = [
     { key: addressKey, limit: limits.perAddress },
-    { key: integrationCounterKey, limit: caller.integrationLimit },
+    { key: accountKey, limit: caller.accountLimit },
     { key: totalKey, limit: limits.total },
   ];
   const countedKeys: string[] = [];

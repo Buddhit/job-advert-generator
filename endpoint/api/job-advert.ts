@@ -4,8 +4,8 @@ import OpenAI from 'openai';
 import type { AdvertStore } from '../src/advert-cache.js';
 import type { CounterStore } from '../src/daily-limit.js';
 import { readEndpointSettings } from '../src/endpoint-settings.js';
-import type { IntegrationStore } from '../src/integration.js';
 import { handleAdvertRequest } from '../src/handle-advert-request.js';
+import type { LimitStore } from '../src/limit-settings.js';
 import { writeAdvert } from '../src/write-advert.js';
 
 export const config = { maxDuration: 60 };
@@ -47,13 +47,15 @@ function redisAdvertStore(redis: Redis): AdvertStore {
 }
 
 /**
- * @description Integrations in the same Redis, one JSON record per key. They are added by hand,
- * as the README describes.
+ * @description Limits in the same Redis, as JSON records edited by hand. The README describes them.
  * @param redis The Redis connection.
- * @returns An integration store.
+ * @returns A limit store.
  */
-function redisIntegrationStore(redis: Redis): IntegrationStore {
-  return { read: (integrationKey) => redis.get(`integration:${integrationKey}`) };
+function redisLimitStore(redis: Redis): LimitStore {
+  return {
+    readLimits: () => redis.get('limits'),
+    readAccount: (accountId) => redis.get(`account:${accountId}`),
+  };
 }
 
 export default {
@@ -79,9 +81,8 @@ export default {
     return handleAdvertRequest(request, {
       store: redisCounterStore(redis),
       adverts: redisAdvertStore(redis),
-      integrations: redisIntegrationStore(redis),
       model: settings.model,
-      limits: settings.limits,
+      limits: redisLimitStore(redis),
       hashSecret: settings.hashSecret,
       addressOf: ipAddress,
       writeAdvert: (info, signal) => writeAdvert(client, settings.model, info, signal),

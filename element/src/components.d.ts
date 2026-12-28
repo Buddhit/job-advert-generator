@@ -14,6 +14,10 @@ export namespace Components {
      */
     interface JobAdvertGenerator {
         /**
+          * The host's id for the customer the advert is for. Each account has its own daily limit.
+         */
+        "accountId"?: string;
+        /**
           * For local development and tests only. Left out, the deployed endpoint is used.
          */
         "endpoint"?: string;
@@ -21,10 +25,6 @@ export namespace Components {
           * What is known about the job: a sentence, or an object in any shape. The attribute takes plain text or a JSON object as text.
          */
         "info"?: JobAdvertInfo;
-        /**
-          * The key given to this website. Without one, the endpoint refuses to write.
-         */
-        "integrationKey"?: string;
     }
 }
 export interface JobAdvertGeneratorCustomEvent<T> extends CustomEvent<T> {
@@ -64,6 +64,10 @@ declare namespace LocalJSX {
      */
     interface JobAdvertGenerator {
         /**
+          * The host's id for the customer the advert is for. Each account has its own daily limit.
+         */
+        "accountId"?: string;
+        /**
           * For local development and tests only. Left out, the deployed endpoint is used.
          */
         "endpoint"?: string;
@@ -72,10 +76,6 @@ declare namespace LocalJSX {
          */
         "info"?: JobAdvertInfo;
         /**
-          * The key given to this website. Without one, the endpoint refuses to write.
-         */
-        "integrationKey"?: string;
-        /**
           * Fired when the user presses Insert. `detail.html` is the advert, safe to put in a page.
          */
         "onAdvertInserted"?: (event: JobAdvertGeneratorCustomEvent<{ html: string }>) => void;
@@ -83,7 +83,7 @@ declare namespace LocalJSX {
 
     interface JobAdvertGeneratorAttributes {
         "info": JobAdvertInfo;
-        "integrationKey": string;
+        "accountId": string;
         "endpoint": string;
     }
 

@@ -7,7 +7,7 @@ import { writeAdvert } from '../../advert/advert-writer';
 import type { AdvertProblem, JobAdvertInfo, WriterStatus, WritingOutcome } from '../../advert/advert.type';
 
 /** Problems that asking again would not fix. */
-const LASTING_PROBLEMS: AdvertProblem[] = ['limit_reached', 'invalid_request', 'unknown_integration'];
+const LASTING_PROBLEMS: AdvertProblem[] = ['limit_reached', 'invalid_request', 'missing_account'];
 
 /**
  * A button that writes a job advert from whatever the host page knows about the job, shows
@@ -29,8 +29,8 @@ export class JobAdvertGenerator {
    */
   @Prop() info?: JobAdvertInfo;
 
-  /** The key given to this website. Without one, the endpoint refuses to write. */
-  @Prop() integrationKey?: string;
+  /** The host's id for the customer the advert is for. Each account has its own daily limit. */
+  @Prop() accountId?: string;
 
   /** For local development and tests only. Left out, the deployed endpoint is used. */
   @Prop() endpoint?: string;
@@ -86,18 +86,20 @@ export class JobAdvertGenerator {
 
   /**
    * @description Asks for the advert and shows it as it arrives. Anything unexpected, such as
-   * a browser with no way to make an id, ends as `unavailable` so the popup never hangs.
+   * a fault in the page around it, ends as `unavailable` so the popup never hangs.
    * @param info The job information to send.
    * @param fresh True to skip a saved advert.
    * @param signal Aborted when the popup closes.
    * @returns How writing ended.
    */
   private async outcomeOfWriting(info: JobAdvertInfo, fresh: boolean, signal: AbortSignal): Promise<WritingOutcome> {
+    if (!this.accountId) return 'missing_account';
+
     try {
       return await writeAdvert({
         endpoint: this.endpoint || ADVERT_ENDPOINT,
         info,
-        integrationKey: this.integrationKey,
+        accountId: this.accountId,
         fresh,
         signal,
         onHtml: (html) => (this.advertHtml = sanitiseAdvertHtml(html)),

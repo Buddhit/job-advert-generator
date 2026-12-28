@@ -11,7 +11,7 @@ export type StreamLine =
 export type AdvertProblem =
   | 'limit_reached'
   | 'invalid_request'
-  | 'unknown_integration'
+  | 'missing_account'
   | 'refused'
   | 'cut_off'
   | 'unavailable';

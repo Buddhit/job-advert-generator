@@ -14,7 +14,7 @@ Two parts:
 ```html
 <script type="module" src="https://<where-the-build-is-hosted>/job-advert-generator.esm.js"></script>
 
-<job-advert-generator integration-key="jag_your_key"></job-advert-generator>
+<job-advert-generator account-id="1001"></job-advert-generator>
 
 <script>
   const generator = document.querySelector('job-advert-generator');
@@ -31,11 +31,11 @@ Two parts:
 </script>
 ```
 
-- `integration-key` is the key given to your website. Without a known key nothing is written. See [Integration keys](endpoint/README.md#integration-keys).
+- `account-id` is your own id for the customer the advert is for. Without one nothing is written. There is nothing to register. See [Limits](endpoint/README.md#limits).
 - `info` has no fixed shape: an object with any keys and nesting, or a sentence of text. It must not be empty and must fit in 4 KB as JSON. As an attribute it takes plain text or a JSON object.
 - `advertInserted` carries `{ html }`, limited to `p ul ol li strong em u` with no attributes: what a basic rich text editor offers, so no headings.
 - Colours and corner radius can be changed with the `--job-advert-*` custom properties listed at the top of `job-advert-generator.css`.
-- Each key has its own daily limit of new adverts, shared by everyone using that website.
+- Each account gets 20 new adverts a day unless [the limits](endpoint/README.md#limits) are changed. Seeing a saved advert again is not counted.
 - For your privacy notice: the job information is sent to our endpoint and on to OpenAI to write the advert. The element stores nothing in the browser. Do not put personal data in `info`.
 
 ## Demo app

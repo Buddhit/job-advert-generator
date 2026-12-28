@@ -3,15 +3,10 @@ import type { StreamLine } from './advert.type.js';
 import { handleAdvertRequest, type AdvertDependencies } from './handle-advert-request.js';
 import { memoryAdvertStore } from './testing/memory-advert-store.js';
 import { memoryCounterStore } from './testing/memory-counter-store.js';
+import { memoryLimitStore } from './testing/memory-limit-store.js';
 
 const URL = 'https://endpoint.example/api/job-advert';
-const INTEGRATION_KEY = 'jag_spec';
-
-/** An integration store that knows one key. */
-const integrationWith = (dailyLimit: number) => ({
-  read: async (integrationKey: string) =>
-    integrationKey === INTEGRATION_KEY ? { name: 'spec', dailyLimit } : null,
-});
+const ACCOUNT_ID = '1001';
 const ADVERT: StreamLine[] = [
   { type: 'text', text: '<h2>Teacher</h2>' },
   { type: 'text', text: '<p>Join us.</p>' },
@@ -22,9 +17,8 @@ function dependenciesWith(overrides: Partial<AdvertDependencies> = {}): AdvertDe
   return {
     store: memoryCounterStore(),
     adverts: memoryAdvertStore(),
-    integrations: integrationWith(20),
     model: 'spec-model',
-    limits: { perAddress: 100, total: 500 },
+    limits: memoryLimitStore(),
     hashSecret: 'spec-secret',
     addressOf: () => '203.0.113.7',
     writeAdvert: vi.fn(async function* () {
@@ -37,12 +31,12 @@ function dependenciesWith(overrides: Partial<AdvertDependencies> = {}): AdvertDe
 
 function advertRequest(
   info: unknown = { jobTitle: 'Teacher' },
-  { integrationKey = INTEGRATION_KEY, fresh }: { integrationKey?: string | null; fresh?: unknown } = {},
+  { accountId = ACCOUNT_ID, fresh }: { accountId?: string | null; fresh?: unknown } = {},
 ): Request {
   return new Request(URL, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ info, integrationKey, fresh }),
+    body: JSON.stringify({ info, accountId, fresh }),
   });
 }
 
@@ -106,30 +100,42 @@ describe('handleAdvertRequest', () => {
     expect(dependencies.writeAdvert).not.toHaveBeenCalled();
   });
 
-  it('refuses a request with no integration key', async () => {
-    const response = await handleAdvertRequest(advertRequest('Teacher', { integrationKey: null }), dependenciesWith());
+  it('refuses a request with no account id', async () => {
+    const response = await handleAdvertRequest(advertRequest('Teacher', { accountId: null }), dependenciesWith());
 
     expect(response.status).toBe(400);
   });
 
-  it('refuses an unknown integration key with 403, even when the advert is saved', async () => {
-    const store = memoryCounterStore();
-    const dependencies = dependenciesWith({ store });
+  it('uses the limit for every account that is saved, with no record for the account', async () => {
+    const dependencies = dependenciesWith({ limits: memoryLimitStore({ perAccount: 1, perAddress: 100, total: 500 }) });
+    await handleAdvertRequest(advertRequest(), dependencies);
+
+    expect((await handleAdvertRequest(advertRequest('Head teacher'), dependencies)).status).toBe(429);
+  });
+
+  it('gives each account its own limit', async () => {
+    const dependencies = dependenciesWith({ limits: memoryLimitStore(undefined, { [ACCOUNT_ID]: { dailyLimit: 0 } }) });
+
+    const stopped = await handleAdvertRequest(advertRequest(), dependencies);
+    const other = await handleAdvertRequest(advertRequest(undefined, { accountId: '1002' }), dependencies);
+
+    expect(stopped.status).toBe(429);
+    expect(other.status).toBe(200);
+  });
+
+  it('sends a saved advert even to an account that has used its limit', async () => {
+    const dependencies = dependenciesWith({ limits: memoryLimitStore(undefined, { [ACCOUNT_ID]: { dailyLimit: 1 } }) });
     await (await handleAdvertRequest(advertRequest(), dependencies)).text();
-    const countedKeys = store.keys();
 
-    const response = await handleAdvertRequest(advertRequest(undefined, { integrationKey: 'jag_other' }), dependencies);
-
-    expect(response.status).toBe(403);
-    expect(await response.json()).toEqual({ error: 'unknown_integration' });
-    expect(store.keys()).toEqual(countedKeys);
+    expect((await handleAdvertRequest(advertRequest('Head teacher'), dependencies)).status).toBe(429);
+    expect((await handleAdvertRequest(advertRequest(), dependencies)).status).toBe(200);
     expect(dependencies.writeAdvert).toHaveBeenCalledTimes(1);
   });
 
-  it('writes nothing when integrations cannot be read', async () => {
+  it('writes nothing when the limits cannot be read', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const dependencies = dependenciesWith({
-      integrations: { read: vi.fn().mockRejectedValue(new Error('redis down')) },
+      limits: { readLimits: vi.fn().mockRejectedValue(new Error('redis down')), readAccount: vi.fn() },
     });
 
     expect((await handleAdvertRequest(advertRequest(), dependencies)).status).toBe(503);
@@ -151,7 +157,7 @@ describe('handleAdvertRequest', () => {
   it('limits callers whose address is unknown together', async () => {
     const dependencies = dependenciesWith({
       addressOf: () => undefined,
-      limits: { perAddress: 1, total: 500 },
+      limits: memoryLimitStore({ perAccount: 20, perAddress: 1, total: 500 }),
     });
     await handleAdvertRequest(advertRequest(), dependencies);
 
@@ -172,7 +178,7 @@ describe('handleAdvertRequest', () => {
   });
 
   it('sends the saved advert for the same job information, without counting or calling the model', async () => {
-    const dependencies = dependenciesWith({ limits: { perAddress: 1, total: 1 } });
+    const dependencies = dependenciesWith({ limits: memoryLimitStore({ perAccount: 20, perAddress: 1, total: 1 }) });
     await (await handleAdvertRequest(advertRequest({ jobTitle: 'Teacher', salary: 'MPS' }), dependencies)).text();
 
     const response = await handleAdvertRequest(advertRequest({ salary: 'MPS', jobTitle: 'teacher ' }), dependencies);
@@ -184,7 +190,7 @@ describe('handleAdvertRequest', () => {
   });
 
   it('writes and counts a new advert when a fresh one is asked for', async () => {
-    const dependencies = dependenciesWith({ integrations: integrationWith(2) });
+    const dependencies = dependenciesWith({ limits: memoryLimitStore(undefined, { [ACCOUNT_ID]: { dailyLimit: 2 } }) });
     await (await handleAdvertRequest(advertRequest(), dependencies)).text();
 
     const fresh = await handleAdvertRequest(advertRequest(undefined, { fresh: true }), dependencies);
