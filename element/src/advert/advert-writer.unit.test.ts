@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { writeAdvert, type WritingRequest } from './advert-writer';
 
 const ENDPOINT = 'https://endpoint.example/api/job-advert';
-const INTEGRATION_KEY = 'jag_spec';
+const ACCOUNT_ID = '1001';
 
 /** A reply whose body arrives in the given chunks. */
 function streamedReply(chunks: string[]): Response {
@@ -28,7 +28,7 @@ function requestWith(overrides: Partial<WritingRequest> = {}): WritingRequest & 
   return {
     endpoint: ENDPOINT,
     info: { jobTitle: 'Teacher' },
-    integrationKey: INTEGRATION_KEY,
+    accountId: ACCOUNT_ID,
     fresh: false,
     signal: new AbortController().signal,
     onHtml: vi.fn(),
@@ -39,7 +39,7 @@ function requestWith(overrides: Partial<WritingRequest> = {}): WritingRequest & 
 describe('writeAdvert', () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it('posts the job information with the integration key', async () => {
+  it('posts the job information with the account id', async () => {
     const fetchMock = stubFetch(() => streamedReply(['{"type":"done"}\n']));
     const request = requestWith();
 
@@ -49,7 +49,7 @@ describe('writeAdvert', () => {
     expect(address).toBe(ENDPOINT);
     expect(options.method).toBe('POST');
     expect(options.headers).toEqual({ 'content-type': 'application/json' });
-    expect(options.body).toBe('{"info":{"jobTitle":"Teacher"},"integrationKey":"jag_spec"}');
+    expect(options.body).toBe('{"info":{"jobTitle":"Teacher"},"accountId":"1001"}');
     expect(options.signal).toBe(request.signal);
   });
 
@@ -94,7 +94,6 @@ describe('writeAdvert', () => {
   it.each([
     [429, 'limit_reached'],
     [400, 'invalid_request'],
-    [403, 'unknown_integration'],
     [503, 'unavailable'],
     [405, 'unavailable'],
   ])('turns status %i into %s', async (status, problem) => {

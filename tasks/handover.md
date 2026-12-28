@@ -16,7 +16,7 @@ Two parts in this repo (`C:\Users\butauk\Documents\projects\job-advert-generator
 
 Both Vercel projects (Hobby plan, the user's personal account) redeploy on every push to `main`. Root Directory is `endpoint` for one and `element` for the other, preset "Other".
 
-Endpoint settings in Vercel (values are the user's, never in chat or the repo): `OPENAI_API_KEY`, `OPENAI_MODEL` (`gpt-4o-mini`), `LIMIT_HASH_SECRET`, and the Upstash Redis variables (`KV_REST_API_URL`, `KV_REST_API_TOKEN`) added by the integration. Limits default to 20 a day per IP plus browser id, 100 per IP, 500 in total.
+Endpoint settings in Vercel (values are the user's, never in chat or the repo): `OPENAI_API_KEY`, `OPENAI_MODEL` (`gpt-4o-mini`), `LIMIT_HASH_SECRET`, and the Upstash Redis variables (`KV_REST_API_URL`, `KV_REST_API_TOKEN`) added by the integration. Limits default to 20 new adverts a day per `accountId`, 100 per IP, 500 in total. Saved adverts are not counted.
 
 ## State of this repo
 

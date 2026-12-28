@@ -1,10 +1,10 @@
 import { Redis } from '@upstash/redis';
 import { ipAddress } from '@vercel/functions';
 import OpenAI from 'openai';
+import type { AccountStore } from '../src/account.js';
 import type { AdvertStore } from '../src/advert-cache.js';
 import type { CounterStore } from '../src/daily-limit.js';
 import { readEndpointSettings } from '../src/endpoint-settings.js';
-import type { IntegrationStore } from '../src/integration.js';
 import { handleAdvertRequest } from '../src/handle-advert-request.js';
 import { writeAdvert } from '../src/write-advert.js';
 
@@ -47,13 +47,18 @@ function redisAdvertStore(redis: Redis): AdvertStore {
 }
 
 /**
- * @description Integrations in the same Redis, one JSON record per key. They are added by hand,
- * as the README describes.
+ * @description Accounts in the same Redis, one JSON record each, with no expiry.
  * @param redis The Redis connection.
- * @returns An integration store.
+ * @returns An account store.
  */
-function redisIntegrationStore(redis: Redis): IntegrationStore {
-  return { read: (integrationKey) => redis.get(`integration:${integrationKey}`) };
+function redisAccountStore(redis: Redis): AccountStore {
+  return {
+    read: (accountId) => redis.get(`account:${accountId}`),
+    async add(accountId, account) {
+      // nx: never replace a limit that was edited by hand.
+      await redis.set(`account:${accountId}`, account, { nx: true });
+    },
+  };
 }
 
 export default {
@@ -79,7 +84,7 @@ export default {
     return handleAdvertRequest(request, {
       store: redisCounterStore(redis),
       adverts: redisAdvertStore(redis),
-      integrations: redisIntegrationStore(redis),
+      accounts: redisAccountStore(redis),
       model: settings.model,
       limits: settings.limits,
       hashSecret: settings.hashSecret,

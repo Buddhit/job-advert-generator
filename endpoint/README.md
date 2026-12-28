@@ -1,6 +1,6 @@
 # Job advert endpoint
 
-`POST /api/job-advert` takes `{ "info": ..., "integrationKey": "jag_..." }` and streams the advert back as JSON lines. It holds the OpenAI key, so the key never reaches a browser.
+`POST /api/job-advert` takes `{ "info": ..., "accountId": "1001" }` and streams the advert back as JSON lines. It holds the OpenAI key, so the key never reaches a browser.
 
 ## Settings
 
@@ -16,27 +16,21 @@ Set these in the host's settings page. Never commit them or paste them into chat
 
 The Redis connection settings are added by the Upstash integration (step 3 below).
 
-## Integration keys
+## Accounts
 
-Each website that uses the generator has a key, kept in Redis with its own daily limit. A key is visible in the page, so it is not a secret: a copied one can use up that website's adverts for the day, and no more.
-
-To add one, generate it in PowerShell:
-
-```powershell
-"jag_$([guid]::NewGuid().ToString('N'))"
-```
-
-Then add a String in Upstash's Data Browser, with no expiry:
+Each request names the account it is for, and each account gets 20 new adverts a day. Nothing needs setting up: an account's first advert adds this record to Redis.
 
 | Key | Value |
 | --- | --- |
-| `integration:` followed by the generated key | `{"name":"my-site","dailyLimit":20}` |
+| `account:` followed by the account id | `{"dailyLimit":20}` |
 
-Changing `dailyLimit` or deleting the record works from the next request, with no redeploy. A record without a name and a whole number above 0 is refused and logged. The limits per IP address and in total still apply on top.
+To change one account's limit, edit `dailyLimit` in Upstash's Data Browser. 0 stops the account. It works from the next request, with no redeploy. A record that is not valid gets the default of 20 and is logged.
+
+The account id comes from the page and is not checked, so a made-up id gets its own 20. The limits per IP address and in total are what bound that. A real release should have the host's server sign the id.
 
 ## How the limit works
 
-Each advert adds one to three counters in Redis that reset at midnight UTC. A request over any of them gets `429` with `Retry-After`, before OpenAI is called, and is taken back off the counters, so only allowed adverts count. One counts the IP address, one the integration key and one the total. The total is what protects the credit. If Redis cannot be reached the request is refused, since without counters there is no limit.
+Each advert adds one to three counters in Redis that reset at midnight UTC. A request over any of them gets `429` with `Retry-After`, before OpenAI is called, and is taken back off the counters, so only allowed adverts count. One counts the IP address, one the account and one the total. The total is what protects the credit. If Redis cannot be reached the request is refused, since without counters there is no limit.
 
 No IP address is stored, only a SHA-256 hash that changes every day.
 
@@ -63,7 +57,7 @@ Before you start: the repo pushed to GitHub, and an OpenAI API key.
 Check it with a request (it counts against the limit and spends a little credit):
 
 ```bash
-curl -N -X POST https://<your-project>.vercel.app/api/job-advert -H "content-type: application/json" -d '{"info":"Year 4 teacher, Leeds","integrationKey":"jag_your_key"}'
+curl -N -X POST https://<your-project>.vercel.app/api/job-advert -H "content-type: application/json" -d '{"info":"Year 4 teacher, Leeds","accountId":"1001"}'
 ```
 
 ## What the free plans allow
@@ -75,7 +69,7 @@ Read from Vercel's and Upstash's own pages on 2026-12-28. Check them again befor
 | Vercel Hobby, function invocations | 1,000,000 a month | about 15,000 a month |
 | Vercel Hobby, function duration | 300 seconds at most | `maxDuration` is set to 60; how long a real advert takes has not been measured yet |
 | Vercel Hobby, over the allowance | the feature stops until the 30 days are up, and Vercel can pause the team | |
-| Upstash Redis free, commands | 500,000 a month | up to 9 an advert, about 135,000 a month, plus 2 for each saved advert sent |
+| Upstash Redis free, commands | 500,000 a month | up to 10 an advert, about 150,000 a month, plus 1 for each saved advert sent |
 | Upstash Redis free, databases | 1 | 1 |
 
 Not confirmed:

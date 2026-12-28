@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { MAX_BODY_BYTES, validateAdvertRequest } from './request-validation.js';
 
-const INTEGRATION_KEY = 'jag_0f8c2b7e4d5a4c1f9e3b6a7d8c9e0f1a';
+const ACCOUNT_ID = '1001';
 
-const bodyWith = (info: unknown): string => JSON.stringify({ info, integrationKey: INTEGRATION_KEY });
+const bodyWith = (info: unknown): string => JSON.stringify({ info, accountId: ACCOUNT_ID });
 
 describe('validateAdvertRequest', () => {
   it('accepts a sentence of text', () => {
@@ -11,7 +11,7 @@ describe('validateAdvertRequest', () => {
 
     expect(result).toEqual({
       ok: true,
-      request: { info: 'Year 4 teacher, Leeds', integrationKey: INTEGRATION_KEY, fresh: false },
+      request: { info: 'Year 4 teacher, Leeds', accountId: ACCOUNT_ID, fresh: false },
     });
   });
 
@@ -64,10 +64,10 @@ describe('validateAdvertRequest', () => {
     });
   });
 
-  it.each([undefined, '', 42, 'jag key', 'a'.repeat(101)])('refuses the integration key %j', (integrationKey) => {
-    expect(validateAdvertRequest(JSON.stringify({ info: 'Teacher', integrationKey }))).toMatchObject({
+  it.each([undefined, '', 42, '10 01', 'a'.repeat(101)])('refuses the account id %j', (accountId) => {
+    expect(validateAdvertRequest(JSON.stringify({ info: 'Teacher', accountId }))).toMatchObject({
       ok: false,
-      reason: expect.stringContaining('integrationKey'),
+      reason: expect.stringContaining('accountId'),
     });
   });
 });

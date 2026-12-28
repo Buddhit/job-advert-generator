@@ -1,7 +1,7 @@
+import { addAccount, findAccountLimit, type AccountStore } from './account.js';
 import { advertKey, findSavedAdvert, savedAdvertLines, savingAdvert, type AdvertStore } from './advert-cache.js';
 import type { JobAdvertInfo, StreamLine } from './advert.type.js';
 import { countAdvert, type CounterStore, type DailyLimits } from './daily-limit.js';
-import { findIntegration, type IntegrationStore } from './integration.js';
 import { validateAdvertRequest } from './request-validation.js';
 
 /** Anyone may embed the element, so every origin is allowed. No cookies are involved. */
@@ -18,7 +18,7 @@ const UNKNOWN_ADDRESS = 'unknown';
 export type AdvertDependencies = {
   store: CounterStore;
   adverts: AdvertStore;
-  integrations: IntegrationStore;
+  accounts: AccountStore;
   /** Part of the saved advert's key, so changing model stops old adverts being used. */
   model: string;
   limits: DailyLimits;
@@ -29,13 +29,13 @@ export type AdvertDependencies = {
 };
 
 /**
- * @description Answers one request to the job advert endpoint. Only a known integration key is
- * answered. An advert already saved for the
+ * @description Answers one request to the job advert endpoint. An advert already saved for the
  * same job information is sent back without being counted. Otherwise the request is counted
- * against the daily limits and the advert is written. Nothing is spent on a request that is refused.
+ * against the daily limits and the advert is written. An account is added with its first
+ * advert. Nothing is spent on a request that is refused.
  * @param request The incoming request.
  * @param dependencies The stores, limits and model call, so tests can replace them.
- * @returns 204 for the CORS preflight, 400, 403, 405, 429 or 503 with a JSON error, or a 200 stream
+ * @returns 204 for the CORS preflight, 400, 405, 429 or 503 with a JSON error, or a 200 stream
  * of JSON lines.
  * @example export default { fetch: (request) => handleAdvertRequest(request, dependencies) };
  */
@@ -50,29 +50,29 @@ export async function handleAdvertRequest(
   const validation = validateAdvertRequest(await request.text());
   if (!validation.ok) return errorResponse(400, 'invalid_request', {}, validation.reason);
 
-  const { info, integrationKey, fresh } = validation.request;
+  const { info, accountId, fresh } = validation.request;
   const address = dependencies.addressOf(request) ?? UNKNOWN_ADDRESS;
   const key = advertKey(dependencies.model, info);
+  const saved = fresh ? undefined : await findSavedAdvert(dependencies.adverts, key);
+  if (saved) return advertResponse(savedAdvertLines(saved));
 
   try {
-    const integration = await findIntegration(dependencies.integrations, integrationKey);
-    if (!integration) return errorResponse(403, 'unknown_integration');
-
-    const saved = fresh ? undefined : await findSavedAdvert(dependencies.adverts, key);
-    if (saved) return advertResponse(savedAdvertLines(saved));
-
+    const { dailyLimit, isNew } = await findAccountLimit(dependencies.accounts, accountId);
     const decision = await countAdvert(
       dependencies.store,
       dependencies.limits,
-      { address, integrationKey, integrationLimit: integration.dailyLimit },
+      { address, accountId, accountLimit: dailyLimit },
       dependencies.hashSecret,
       dependencies.now(),
     );
     if (!decision.allowed)
       return errorResponse(429, 'limit_reached', { 'Retry-After': String(decision.retryAfterSeconds) });
+
+    // Only once an advert is allowed, so refused requests cannot fill the store with made-up accounts.
+    if (isNew) await addAccount(dependencies.accounts, accountId);
   } catch (error) {
-    // Without the key's record and the counters there is no limit, so nothing is written.
-    console.error('Integration or daily limit could not be checked:', error instanceof Error ? error.name : 'unknown error');
+    // Without the account's limit and the counters there is no limit, so nothing is written.
+    console.error('Account or daily limit could not be checked:', error instanceof Error ? error.name : 'unknown error');
     return errorResponse(503, 'unavailable');
   }
 

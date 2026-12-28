@@ -4,8 +4,8 @@ import { readStreamLines } from './stream-lines';
 export type WritingRequest = {
   endpoint: string;
   info: JobAdvertInfo;
-  /** The page's key. Left out, the endpoint refuses the request. */
-  integrationKey?: string;
+  /** The account whose daily limit the advert counts against. */
+  accountId: string;
   /** True to write a new advert even when the endpoint has one saved for this information. */
   fresh: boolean;
   signal: AbortSignal;
@@ -16,9 +16,9 @@ export type WritingRequest = {
 /**
  * @description Asks the endpoint for a job advert and reports its HTML as it streams in.
  * Never throws: every failure comes back as an outcome the element has a sentence for.
- * @param request Endpoint address, job information, integration key, whether to skip a saved advert, abort signal and listener.
+ * @param request Endpoint address, job information, account id, whether to skip a saved advert, abort signal and listener.
  * @returns `done`, `cancelled` when the signal was aborted, or the problem.
- * @example const outcome = await writeAdvert({ endpoint, info, integrationKey, fresh: false, signal, onHtml });
+ * @example const outcome = await writeAdvert({ endpoint, info, accountId, fresh: false, signal, onHtml });
  */
 export async function writeAdvert(request: WritingRequest): Promise<WritingOutcome> {
   try {
@@ -27,7 +27,7 @@ export async function writeAdvert(request: WritingRequest): Promise<WritingOutco
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({
         info: request.info,
-        integrationKey: request.integrationKey,
+        accountId: request.accountId,
         ...(request.fresh && { fresh: true }),
       }),
       signal: request.signal,
@@ -80,7 +80,6 @@ async function readAdvert(
 function problemForStatus(status: number): AdvertProblem {
   if (status === 429) return 'limit_reached';
   if (status === 400) return 'invalid_request';
-  if (status === 403) return 'unknown_integration';
 
   return 'unavailable';
 }
