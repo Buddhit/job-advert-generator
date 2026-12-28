@@ -18,6 +18,9 @@ export function memoryCounterStore(): MemoryCounterStore {
 
       return count;
     },
+    async decrement(key) {
+      counts.set(key, (counts.get(key) ?? 0) - 1);
+    },
     keys: () => [...counts.keys()],
   };
 }

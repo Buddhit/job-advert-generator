@@ -54,6 +54,24 @@ describe('countAdvert', () => {
     expect(await countTimes(store, { ...CALLER, integrationLimit: 50 }, 1)).toEqual({ allowed: true });
   });
 
+  it('does not count refused requests, so a raised limit gives every extra advert', async () => {
+    const store = memoryCounterStore();
+    await countTimes(store, CALLER, 30);
+    const raised = { ...CALLER, integrationLimit: 22 };
+
+    expect(await countTimes(store, raised, 2)).toEqual({ allowed: true });
+    expect((await countTimes(store, raised, 1)).allowed).toBe(false);
+  });
+
+  it('does not count a request refused by the total against the address or the integration', async () => {
+    const store = memoryCounterStore();
+    await countTimes(store, CALLER, 5, { perAddress: 2, total: 1 });
+
+    expect(await countTimes(store, { ...CALLER, integrationLimit: 2 }, 1, { perAddress: 2, total: 2 })).toEqual({
+      allowed: true,
+    });
+  });
+
   it('stops one address at 100 whatever the integration allows', async () => {
     const store = memoryCounterStore();
     const generous = { ...CALLER, integrationLimit: 1000 };

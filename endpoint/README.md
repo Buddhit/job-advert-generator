@@ -36,7 +36,7 @@ Changing `dailyLimit` or deleting the record works from the next request, with n
 
 ## How the limit works
 
-Each advert adds one to three counters in Redis that reset at midnight UTC. A request over any of them gets `429` with `Retry-After`, before OpenAI is called. One counts the IP address, one the integration key and one the total. The total is what protects the credit. If Redis cannot be reached the request is refused, since without counters there is no limit.
+Each advert adds one to three counters in Redis that reset at midnight UTC. A request over any of them gets `429` with `Retry-After`, before OpenAI is called, and is taken back off the counters, so only allowed adverts count. One counts the IP address, one the integration key and one the total. The total is what protects the credit. If Redis cannot be reached the request is refused, since without counters there is no limit.
 
 No IP address is stored, only a SHA-256 hash that changes every day.
 

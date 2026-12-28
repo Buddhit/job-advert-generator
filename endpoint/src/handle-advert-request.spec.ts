@@ -161,7 +161,7 @@ describe('handleAdvertRequest', () => {
   it('writes nothing when the counters cannot be reached', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const dependencies = dependenciesWith({
-      store: { increment: vi.fn().mockRejectedValue(new Error('redis down')) },
+      store: { increment: vi.fn().mockRejectedValue(new Error('redis down')), decrement: vi.fn() },
     });
 
     const response = await handleAdvertRequest(advertRequest(), dependencies);

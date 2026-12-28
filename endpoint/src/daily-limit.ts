@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 
 const SECONDS_IN_A_DAY = 86_400;
 
-/** The one thing the limit needs from a store: add one to a counter that expires. */
+/** What the limit needs from a store: counters that expire, going up and down by one. */
 export type CounterStore = {
   increment(key: string, expirySeconds: number): Promise<number>;
+  decrement(key: string): Promise<void>;
 };
 
 /** Limits for everyone. Each integration also has its own, saved with its key. */
@@ -17,7 +18,8 @@ export type LimitDecision = { allowed: true } | { allowed: false; retryAfterSeco
 /**
  * @description Counts one advert against today's limits and says whether it may be written.
  * The address counter is checked first and the total last, so one person over their address
- * limit cannot use up the integration's adverts, nor an integration the total.
+ * limit cannot use up the integration's adverts, nor an integration the total. A refused
+ * request is taken back off every counter it was added to, so only allowed adverts count.
  * @param store Where the counters live.
  * @param limits Adverts allowed per day, per address and in total.
  * @param caller Network address, and the integration key with its own limit.
@@ -39,9 +41,22 @@ export async function countAdvert(
   const totalKey = `advert:${day}:total`;
   const refusal: LimitDecision = { allowed: false, retryAfterSeconds: secondsUntilNextDay(now) };
 
-  if ((await store.increment(addressKey, SECONDS_IN_A_DAY)) > limits.perAddress) return refusal;
-  if ((await store.increment(integrationCounterKey, SECONDS_IN_A_DAY)) > caller.integrationLimit) return refusal;
-  if ((await store.increment(totalKey, SECONDS_IN_A_DAY)) > limits.total) return refusal;
+  const counters = [
+    { key: addressKey, limit: limits.perAddress },
+    { key: integrationCounterKey, limit: caller.integrationLimit },
+    { key: totalKey, limit: limits.total },
+  ];
+  const countedKeys: string[] = [];
+
+  for (const { key, limit } of counters) {
+    // Added first and checked after, so two requests at once cannot both take the last advert.
+    const count = await store.increment(key, SECONDS_IN_A_DAY);
+    countedKeys.push(key);
+    if (count <= limit) continue;
+
+    await Promise.all(countedKeys.map((countedKey) => store.decrement(countedKey)));
+    return refusal;
+  }
 
   return { allowed: true };
 }

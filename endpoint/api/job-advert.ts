@@ -24,6 +24,9 @@ function redisCounterStore(redis: Redis): CounterStore {
 
       return count;
     },
+    async decrement(key) {
+      await redis.decr(key);
+    },
   };
 }
 
