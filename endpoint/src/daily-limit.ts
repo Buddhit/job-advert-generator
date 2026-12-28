@@ -8,7 +8,7 @@ export type CounterStore = {
   decrement(key: string): Promise<void>;
 };
 
-/** Limits for everyone. Each account also has its own. */
+/** Limits that do not depend on the account. */
 export type DailyLimits = { perAddress: number; total: number };
 
 export type Caller = { address: string; accountId: string; accountLimit: number };

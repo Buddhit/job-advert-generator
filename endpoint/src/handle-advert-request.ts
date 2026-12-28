@@ -1,7 +1,7 @@
-import { addAccount, findAccountLimit, type AccountStore } from './account.js';
 import { advertKey, findSavedAdvert, savedAdvertLines, savingAdvert, type AdvertStore } from './advert-cache.js';
 import type { JobAdvertInfo, StreamLine } from './advert.type.js';
-import { countAdvert, type CounterStore, type DailyLimits } from './daily-limit.js';
+import { countAdvert, type CounterStore } from './daily-limit.js';
+import { findLimits, type LimitStore } from './limit-settings.js';
 import { validateAdvertRequest } from './request-validation.js';
 
 /** Anyone may embed the element, so every origin is allowed. No cookies are involved. */
@@ -18,10 +18,9 @@ const UNKNOWN_ADDRESS = 'unknown';
 export type AdvertDependencies = {
   store: CounterStore;
   adverts: AdvertStore;
-  accounts: AccountStore;
   /** Part of the saved advert's key, so changing model stops old adverts being used. */
   model: string;
-  limits: DailyLimits;
+  limits: LimitStore;
   hashSecret: string;
   addressOf: (request: Request) => string | undefined;
   writeAdvert: (info: JobAdvertInfo, signal: AbortSignal) => AsyncIterable<StreamLine>;
@@ -31,8 +30,8 @@ export type AdvertDependencies = {
 /**
  * @description Answers one request to the job advert endpoint. An advert already saved for the
  * same job information is sent back without being counted. Otherwise the request is counted
- * against the daily limits and the advert is written. An account is added with its first
- * advert. Nothing is spent on a request that is refused.
+ * against the daily limits and the advert is written. Nothing is spent on a
+ * request that is refused.
  * @param request The incoming request.
  * @param dependencies The stores, limits and model call, so tests can replace them.
  * @returns 204 for the CORS preflight, 400, 405, 429 or 503 with a JSON error, or a 200 stream
@@ -57,22 +56,19 @@ export async function handleAdvertRequest(
   if (saved) return advertResponse(savedAdvertLines(saved));
 
   try {
-    const { dailyLimit, isNew } = await findAccountLimit(dependencies.accounts, accountId);
+    const limits = await findLimits(dependencies.limits, accountId);
     const decision = await countAdvert(
       dependencies.store,
-      dependencies.limits,
-      { address, accountId, accountLimit: dailyLimit },
+      limits,
+      { address, accountId, accountLimit: limits.perAccount },
       dependencies.hashSecret,
       dependencies.now(),
     );
     if (!decision.allowed)
       return errorResponse(429, 'limit_reached', { 'Retry-After': String(decision.retryAfterSeconds) });
-
-    // Only once an advert is allowed, so refused requests cannot fill the store with made-up accounts.
-    if (isNew) await addAccount(dependencies.accounts, accountId);
   } catch (error) {
-    // Without the account's limit and the counters there is no limit, so nothing is written.
-    console.error('Account or daily limit could not be checked:', error instanceof Error ? error.name : 'unknown error');
+    // Without the limits and the counters nothing bounds the cost, so nothing is written.
+    console.error('Daily limits could not be checked:', error instanceof Error ? error.name : 'unknown error');
     return errorResponse(503, 'unavailable');
   }
 

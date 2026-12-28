@@ -11,22 +11,21 @@ Set these in the host's settings page. Never commit them or paste them into chat
 | `OPENAI_API_KEY` | yes | The OpenAI key that pays for adverts. |
 | `OPENAI_MODEL` | yes | The model id, exactly as OpenAI lists it. |
 | `LIMIT_HASH_SECRET` | yes | Any long random text. Mixed into the counter keys so stored hashes cannot be turned back into IP addresses. |
-| `DAILY_ADDRESS_LIMIT` | no | Adverts a day per IP address. Default 100. |
-| `DAILY_TOTAL_LIMIT` | no | Adverts a day for everyone together. Default 500. |
 
 The Redis connection settings are added by the Upstash integration (step 3 below).
 
-## Accounts
+## Limits
 
-Each request names the account it is for, and each account gets 20 new adverts a day. Nothing needs setting up: an account's first advert adds this record to Redis.
+Limits are kept in Redis, so they can be changed in Upstash's Data Browser. A change works from the next request, with no redeploy. Add each record as a String with no expiry.
 
-| Key | Value |
-| --- | --- |
-| `account:` followed by the account id | `{"dailyLimit":20}` |
+| Key | Value | What it does |
+| --- | --- | --- |
+| `limits` | `{"perAccount":20,"perAddress":100,"total":500}` | New adverts a day for each account, for each IP address and for everyone together |
+| `account:` followed by the account id | `{"dailyLimit":50}` | Gives one account its own limit in place of `perAccount` |
 
-To change one account's limit, edit `dailyLimit` in Upstash's Data Browser. 0 stops the account. It works from the next request, with no redeploy. A record that is not valid gets the default of 20 and is logged.
+Both are optional. Without them the limits are the ones shown for `limits`, and a new account needs no setup. 0 stops new adverts. A limit that is missing from a record or not a whole number falls back to its default and is logged.
 
-The account id comes from the page and is not checked, so a made-up id gets its own 20. The limits per IP address and in total are what bound that. A real release should have the host's server sign the id.
+The account id comes from the page and is not checked, so a made-up id gets its own limit. The limits per IP address and in total are what bound that. A real release should have the host's server sign the id.
 
 ## How the limit works
 

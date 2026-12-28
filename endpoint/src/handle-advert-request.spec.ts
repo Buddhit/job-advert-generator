@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi, type Mock } from 'vitest';
 import type { StreamLine } from './advert.type.js';
 import { handleAdvertRequest, type AdvertDependencies } from './handle-advert-request.js';
-import { memoryAccountStore } from './testing/memory-account-store.js';
 import { memoryAdvertStore } from './testing/memory-advert-store.js';
 import { memoryCounterStore } from './testing/memory-counter-store.js';
+import { memoryLimitStore } from './testing/memory-limit-store.js';
 
 const URL = 'https://endpoint.example/api/job-advert';
 const ACCOUNT_ID = '1001';
@@ -17,9 +17,8 @@ function dependenciesWith(overrides: Partial<AdvertDependencies> = {}): AdvertDe
   return {
     store: memoryCounterStore(),
     adverts: memoryAdvertStore(),
-    accounts: memoryAccountStore(),
     model: 'spec-model',
-    limits: { perAddress: 100, total: 500 },
+    limits: memoryLimitStore(),
     hashSecret: 'spec-secret',
     addressOf: () => '203.0.113.7',
     writeAdvert: vi.fn(async function* () {
@@ -107,27 +106,15 @@ describe('handleAdvertRequest', () => {
     expect(response.status).toBe(400);
   });
 
-  it('adds an account with 20 a day on its first advert', async () => {
-    const accounts = memoryAccountStore();
-
-    await handleAdvertRequest(advertRequest(), dependenciesWith({ accounts }));
-
-    expect(await accounts.read(ACCOUNT_ID)).toEqual({ dailyLimit: 20 });
-  });
-
-  it('does not add an account whose request is refused', async () => {
-    const accounts = memoryAccountStore();
-    const dependencies = dependenciesWith({ accounts, limits: { perAddress: 1, total: 500 } });
+  it('uses the limit for every account that is saved, with no record for the account', async () => {
+    const dependencies = dependenciesWith({ limits: memoryLimitStore({ perAccount: 1, perAddress: 100, total: 500 }) });
     await handleAdvertRequest(advertRequest(), dependencies);
 
-    const response = await handleAdvertRequest(advertRequest('Head teacher', { accountId: 'made-up' }), dependencies);
-
-    expect(response.status).toBe(429);
-    expect(await accounts.read('made-up')).toBeUndefined();
+    expect((await handleAdvertRequest(advertRequest('Head teacher'), dependencies)).status).toBe(429);
   });
 
   it('gives each account its own limit', async () => {
-    const dependencies = dependenciesWith({ accounts: memoryAccountStore({ [ACCOUNT_ID]: { dailyLimit: 0 } }) });
+    const dependencies = dependenciesWith({ limits: memoryLimitStore(undefined, { [ACCOUNT_ID]: { dailyLimit: 0 } }) });
 
     const stopped = await handleAdvertRequest(advertRequest(), dependencies);
     const other = await handleAdvertRequest(advertRequest(undefined, { accountId: '1002' }), dependencies);
@@ -137,7 +124,7 @@ describe('handleAdvertRequest', () => {
   });
 
   it('sends a saved advert even to an account that has used its limit', async () => {
-    const dependencies = dependenciesWith({ accounts: memoryAccountStore({ [ACCOUNT_ID]: { dailyLimit: 1 } }) });
+    const dependencies = dependenciesWith({ limits: memoryLimitStore(undefined, { [ACCOUNT_ID]: { dailyLimit: 1 } }) });
     await (await handleAdvertRequest(advertRequest(), dependencies)).text();
 
     expect((await handleAdvertRequest(advertRequest('Head teacher'), dependencies)).status).toBe(429);
@@ -145,10 +132,10 @@ describe('handleAdvertRequest', () => {
     expect(dependencies.writeAdvert).toHaveBeenCalledTimes(1);
   });
 
-  it('writes nothing when accounts cannot be read', async () => {
+  it('writes nothing when the limits cannot be read', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => undefined);
     const dependencies = dependenciesWith({
-      accounts: { read: vi.fn().mockRejectedValue(new Error('redis down')), add: vi.fn() },
+      limits: { readLimits: vi.fn().mockRejectedValue(new Error('redis down')), readAccount: vi.fn() },
     });
 
     expect((await handleAdvertRequest(advertRequest(), dependencies)).status).toBe(503);
@@ -170,7 +157,7 @@ describe('handleAdvertRequest', () => {
   it('limits callers whose address is unknown together', async () => {
     const dependencies = dependenciesWith({
       addressOf: () => undefined,
-      limits: { perAddress: 1, total: 500 },
+      limits: memoryLimitStore({ perAccount: 20, perAddress: 1, total: 500 }),
     });
     await handleAdvertRequest(advertRequest(), dependencies);
 
@@ -191,7 +178,7 @@ describe('handleAdvertRequest', () => {
   });
 
   it('sends the saved advert for the same job information, without counting or calling the model', async () => {
-    const dependencies = dependenciesWith({ limits: { perAddress: 1, total: 1 } });
+    const dependencies = dependenciesWith({ limits: memoryLimitStore({ perAccount: 20, perAddress: 1, total: 1 }) });
     await (await handleAdvertRequest(advertRequest({ jobTitle: 'Teacher', salary: 'MPS' }), dependencies)).text();
 
     const response = await handleAdvertRequest(advertRequest({ salary: 'MPS', jobTitle: 'teacher ' }), dependencies);
@@ -203,7 +190,7 @@ describe('handleAdvertRequest', () => {
   });
 
   it('writes and counts a new advert when a fresh one is asked for', async () => {
-    const dependencies = dependenciesWith({ accounts: memoryAccountStore({ [ACCOUNT_ID]: { dailyLimit: 2 } }) });
+    const dependencies = dependenciesWith({ limits: memoryLimitStore(undefined, { [ACCOUNT_ID]: { dailyLimit: 2 } }) });
     await (await handleAdvertRequest(advertRequest(), dependencies)).text();
 
     const fresh = await handleAdvertRequest(advertRequest(undefined, { fresh: true }), dependencies);
