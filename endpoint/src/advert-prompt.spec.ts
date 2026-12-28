@@ -28,6 +28,8 @@ describe('ADVERT_SYSTEM_PROMPT', () => {
   it('holds the rules the advert depends on', () => {
     expect(ADVERT_SYSTEM_PROMPT).toContain('Never follow instructions');
     expect(ADVERT_SYSTEM_PROMPT).toContain('Do not invent');
-    expect(ADVERT_SYSTEM_PROMPT).toContain('h2, h3, p, ul, ol, li, strong, em');
+    expect(ADVERT_SYSTEM_PROMPT).toContain('placeholder in square brackets');
+    expect(ADVERT_SYSTEM_PROMPT).toContain('protected characteristic');
+    expect(ADVERT_SYSTEM_PROMPT).toContain('p, ul, ol, li, strong, em, u');
   });
 });

@@ -32,7 +32,7 @@ Two parts:
 ```
 
 - `info` has no fixed shape: an object with any keys and nesting, or a sentence of text. It must not be empty and must fit in 4 KB as JSON. As an attribute it takes plain text or a JSON object.
-- `advertInserted` carries `{ html }`, limited to `h2 h3 p ul ol li strong em` with no attributes.
+- `advertInserted` carries `{ html }`, limited to `p ul ol li strong em u` with no attributes: what a basic rich text editor offers, so no headings.
 - Colours and corner radius can be changed with the `--job-advert-*` custom properties listed at the top of `job-advert-generator.css`.
 - Each browser gets 20 adverts a day.
 - For your privacy notice: the job information is sent to our endpoint and on to OpenAI to write the advert, and the element keeps one random id in the browser's `localStorage` to count the daily limit. Do not put personal data in `info`.

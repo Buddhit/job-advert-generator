@@ -5,7 +5,7 @@ import { sanitiseAdvertHtml } from './advert-html';
 describe('sanitiseAdvertHtml', () => {
   it('keeps the tags an advert uses', () => {
     const advert =
-      '<h2>Teacher</h2><h3>The role</h3><p>A <strong>great</strong> <em>team</em>.</p><ul><li>Plan</li></ul><ol><li>Apply</li></ol>';
+      '<p>Teacher</p><p><u>The role</u></p><p>A <strong>great</strong> <em>team</em>.</p><ul><li>Plan</li></ul><ol><li>Apply</li></ol>';
 
     expect(sanitiseAdvertHtml(advert)).toBe(advert);
   });
@@ -15,8 +15,8 @@ describe('sanitiseAdvertHtml', () => {
   });
 
   it('removes every attribute, event handlers included', () => {
-    expect(sanitiseAdvertHtml('<h2 onclick="steal()" class="x" style="color:red">Teacher</h2>')).toBe(
-      '<h2>Teacher</h2>',
+    expect(sanitiseAdvertHtml('<p onclick="steal()" class="x" style="color:red">Teacher</p>')).toBe(
+      '<p>Teacher</p>',
     );
   });
 
@@ -32,8 +32,14 @@ describe('sanitiseAdvertHtml', () => {
     expect(sanitiseAdvertHtml(html)).toBe('<p>Hi</p>');
   });
 
+  it('turns a heading into a bold paragraph', () => {
+    expect(sanitiseAdvertHtml('<h3 class="x">The role</h3><p>Teach.</p><H2>Apply</H2>')).toBe(
+      '<p><strong>The role</strong></p><p>Teach.</p><p><strong>Apply</strong></p>',
+    );
+  });
+
   it('closes tags left open by a half-written advert', () => {
-    expect(sanitiseAdvertHtml('<h2>Teacher</h2><p>Join')).toBe('<h2>Teacher</h2><p>Join</p>');
+    expect(sanitiseAdvertHtml('<p>Teacher</p><p>Join')).toBe('<p>Teacher</p><p>Join</p>');
   });
 
   it('leaves out a tag that has only partly arrived', () => {

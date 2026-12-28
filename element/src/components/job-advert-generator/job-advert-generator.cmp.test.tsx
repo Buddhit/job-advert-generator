@@ -77,17 +77,17 @@ describe('job-advert-generator', () => {
     const generator = await renderGenerator();
     generator.openButton().click();
 
-    reply.send({ type: 'text', text: '<h2>Year 4 Class Teacher</h2>' });
+    reply.send({ type: 'text', text: '<p>Year 4 Class Teacher</p>' });
     await generator.settle();
 
-    expect(generator.advert().innerHTML).toBe('<h2>Year 4 Class Teacher</h2>');
+    expect(generator.advert().innerHTML).toBe('<p>Year 4 Class Teacher</p>');
     expect(generator.insertButton().disabled).toBe(true);
 
     reply.send({ type: 'text', text: '<p>Join our school in Leeds.</p>' });
     reply.send({ type: 'done' });
     await generator.settle();
 
-    expect(generator.advert().innerHTML).toBe('<h2>Year 4 Class Teacher</h2><p>Join our school in Leeds.</p>');
+    expect(generator.advert().innerHTML).toBe('<p>Year 4 Class Teacher</p><p>Join our school in Leeds.</p>');
     expect(generator.status()).toBe('The job advert is ready.');
     expect(generator.insertButton().disabled).toBe(false);
   });
@@ -99,14 +99,14 @@ describe('job-advert-generator', () => {
     const inserted = vi.fn();
     generator.root.addEventListener('advertInserted', (event) => inserted((event as CustomEvent).detail));
     generator.openButton().click();
-    reply.send({ type: 'text', text: '<h2>Teacher</h2>' });
+    reply.send({ type: 'text', text: '<p>Teacher</p>' });
     reply.send({ type: 'done' });
     await generator.settle();
 
     generator.insertButton().click();
     await generator.settle();
 
-    expect(inserted).toHaveBeenCalledWith({ html: '<h2>Teacher</h2>' });
+    expect(inserted).toHaveBeenCalledWith({ html: '<p>Teacher</p>' });
     expect(generator.dialog().open).toBe(false);
   });
 
@@ -117,15 +117,15 @@ describe('job-advert-generator', () => {
     const inserted = vi.fn();
     generator.root.addEventListener('advertInserted', (event) => inserted((event as CustomEvent).detail));
     generator.openButton().click();
-    reply.send({ type: 'text', text: '<h2 onclick="steal()">Teacher</h2><script>steal()</script><img src=x onerror="steal()">' });
+    reply.send({ type: 'text', text: '<p onclick="steal()">Teacher</p><script>steal()</script><img src=x onerror="steal()">' });
     reply.send({ type: 'done' });
     await generator.settle();
 
-    expect(generator.advert().innerHTML).toBe('<h2>Teacher</h2>');
+    expect(generator.advert().innerHTML).toBe('<p>Teacher</p>');
 
     generator.insertButton().click();
 
-    expect(inserted).toHaveBeenCalledWith({ html: '<h2>Teacher</h2>' });
+    expect(inserted).toHaveBeenCalledWith({ html: '<p>Teacher</p>' });
   });
 
   it('stops the request when the popup is closed while writing', async () => {
@@ -169,7 +169,7 @@ describe('job-advert-generator', () => {
     expect(generator.status()).toBe('The job advert writer is not available right now. Please try again shortly.');
 
     generator.retryButton()!.click();
-    second.send({ type: 'text', text: '<h2>Teacher</h2>' });
+    second.send({ type: 'text', text: '<p>Teacher</p>' });
     second.send({ type: 'done' });
     await generator.settle();
 
@@ -187,7 +187,7 @@ describe('job-advert-generator', () => {
     const generator = await renderGenerator();
 
     generator.openButton().click();
-    reply.send({ type: 'text', text: '<h2>Teacher</h2>' });
+    reply.send({ type: 'text', text: '<p>Teacher</p>' });
     reply.send({ type: 'done' });
     await generator.settle();
     vi.restoreAllMocks();
@@ -202,7 +202,7 @@ describe('job-advert-generator', () => {
     const generator = await renderGenerator();
     generator.openButton().click();
 
-    reply.send({ type: 'text', text: '<h2>Teacher</h2>' });
+    reply.send({ type: 'text', text: '<p>Teacher</p>' });
     reply.send({ type: 'error', code: 'cut_off' });
     await generator.settle();
 

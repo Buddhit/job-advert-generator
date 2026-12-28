@@ -89,16 +89,6 @@
   line-height: 1.5;
 }
 
-.generator__advert h2 {
-  margin: 0 0 8px;
-  font-size: 1.25rem;
-}
-
-.generator__advert h3 {
-  margin: 16px 0 8px;
-  font-size: 1.0625rem;
-}
-
 .generator__advert p,
 .generator__advert ul,
 .generator__advert ol {

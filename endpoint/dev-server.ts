@@ -14,16 +14,15 @@ import { writeAdvert } from './src/write-advert.js';
  */
 const PORT = 8787;
 const SAMPLE_ADVERT = [
-  '<h2>Year 4 Class Teacher</h2>',
   '<p>We are looking for a Year 4 class teacher to join our two form entry primary school in Leeds, ',
   'covering a maternity leave on a full-time basis.</p>',
-  '<h3>What you will do</h3>',
+  '<p><strong>What you will do</strong></p>',
   '<ul><li>Plan and teach engaging lessons across the Year 4 curriculum</li>',
   '<li>Lead on <strong>English</strong> and <strong>Maths</strong> for your class</li>',
   '<li>Work closely with your parallel class teacher and support staff</li></ul>',
-  '<h3>What we are looking for</h3>',
+  '<p><strong>What we are looking for</strong></p>',
   '<ul><li>Qualified Teacher Status</li><li>Experience of teaching in Key Stage 2</li></ul>',
-  '<h3>How to apply</h3>',
+  '<p><strong>How to apply</strong></p>',
   '<p>Salary: [Salary]. Closing date: [Closing date]. Apply through [How to apply].</p>',
 ];
 

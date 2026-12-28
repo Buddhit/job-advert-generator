@@ -33,7 +33,7 @@ function updateJobInfo() {
  * @returns {void}
  */
 function showAdvert(event) {
-  // The generator only ever emits h2, h3, p, ul, ol, li, strong and em, with no attributes.
+  // The generator only ever emits p, ul, ol, li, strong, em and u, with no attributes.
   description.innerHTML = event.detail.html;
 }
 
