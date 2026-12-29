@@ -1,6 +1,7 @@
 import { createHash } from 'node:crypto';
 
-const SECONDS_IN_A_DAY = 86_400;
+/** Keeps a counter just past midnight, so taking back a refusal cannot recreate it with no expiry. */
+const EXPIRY_MARGIN_SECONDS = 60;
 
 /** What the limit needs from a store: counters that expire, going up and down by one. */
 export type CounterStore = {
@@ -39,7 +40,8 @@ export async function countAdvert(
   const addressKey = `advert:${day}:address:${hashed(hashSecret, day, caller.address)}`;
   const accountKey = `advert:${day}:account:${caller.accountId}`;
   const totalKey = `advert:${day}:total`;
-  const refusal: LimitDecision = { allowed: false, retryAfterSeconds: secondsUntilNextDay(now) };
+  const secondsLeftToday = secondsUntilNextDay(now);
+  const refusal: LimitDecision = { allowed: false, retryAfterSeconds: secondsLeftToday };
 
   const counters = [
     { key: addressKey, limit: limits.perAddress },
@@ -50,7 +52,7 @@ export async function countAdvert(
 
   for (const { key, limit } of counters) {
     // Added first and checked after, so two requests at once cannot both take the last advert.
-    const count = await store.increment(key, SECONDS_IN_A_DAY);
+    const count = await store.increment(key, secondsLeftToday + EXPIRY_MARGIN_SECONDS);
     countedKeys.push(key);
     if (count <= limit) continue;
 
