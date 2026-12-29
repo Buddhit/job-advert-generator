@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { countAdvert, type Caller, type DailyLimits } from './daily-limit.js';
 import { memoryCounterStore } from './testing/memory-counter-store.js';
 
@@ -107,6 +107,14 @@ describe('countAdvert', () => {
     const nextDay = new Date('2026-12-29T00:00:01Z');
 
     expect(await countTimes(store, CALLER, 1, LIMITS, nextDay)).toEqual({ allowed: true });
+  });
+
+  it('expires every counter a minute after midnight, however late in the day it starts', async () => {
+    const store = memoryCounterStore();
+    const increment = vi.spyOn(store, 'increment');
+    await countTimes(store, CALLER, 1, LIMITS, new Date('2026-12-28T23:59:00Z'));
+
+    expect(increment.mock.calls.map(([, expirySeconds]) => expirySeconds)).toEqual([120, 120, 120]);
   });
 
   it('does not store the address', async () => {
